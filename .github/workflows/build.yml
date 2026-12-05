@@ -35,6 +35,12 @@ jobs:
           set -o pipefail
           chmod +x gradlew
           ./gradlew compileJava --no-daemon --console=plain --stacktrace 2>&1 | tee build-diagnostic.log
+      - name: Dump real 1.21.11 API signatures (for the model/render rewrite)
+        if: always()
+        continue-on-error: true
+        working-directory: .
+        shell: bash
+        run: bash .github/scripts/dump_api.sh port/api-dump
       - name: Upload compilation diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -43,4 +49,5 @@ jobs:
           path: |
             port/build-diagnostic.log
             port/mapping-migration.patch
+            port/api-dump/
           if-no-files-found: warn
