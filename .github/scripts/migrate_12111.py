@@ -2936,3 +2936,19 @@ for fix in COMPONENT_FIXES:
             component_changed += 1
     path.write_bytes("".join(lines).encode("utf-8"))
 print(f"Component getter migration: {component_changed} lines changed")
+
+
+# 1.21.11 equipment types: ArmorType is a standalone enum, not ArmorItem.Type.
+# Keep legacy ArmorItem imports only where the old base class still needs porting.
+for path in sorted(SRC.rglob("*.java")):
+    data = path.read_text(encoding="utf-8")
+    migrated = data.replace("net.minecraft.world.item.ArmorMaterials", "net.minecraft.world.item.equipment.ArmorMaterials")
+    if "ArmorItem.Type" in migrated:
+        migrated = migrated.replace("ArmorItem.Type", "ArmorType")
+        if "import net.minecraft.world.item.equipment.ArmorType;" not in migrated:
+            migrated = re.sub(r"(?m)^(package [^;]+;)", r"\1\n\nimport net.minecraft.world.item.equipment.ArmorType;", migrated, count=1)
+    without_import = migrated.replace("import net.minecraft.world.item.ArmorItem;\n", "")
+    if not re.search(r"\bArmorItem\b", without_import):
+        migrated = without_import
+    if migrated != data:
+        path.write_text(migrated, encoding="utf-8")
