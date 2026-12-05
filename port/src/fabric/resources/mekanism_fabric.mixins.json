@@ -30,7 +30,6 @@
     "inject.BiomeInjectMixin",
     "inject.BlockBehaviour_BlockStateBaseInjectMixin",
     "inject.BlockEntityInjectMixin",
-    "inject.BlockEntity_DataComponentInputInjectMixin",
     "inject.BlockInjectMixin",
     "inject.BucketPickupInjectMixin",
     "inject.ChunkAccessInjectMixin",

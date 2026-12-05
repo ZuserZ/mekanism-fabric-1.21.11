@@ -76,9 +76,6 @@
       "net/minecraft/class_9326$class_9327": [
         "mekanism/neoshim/neoforge/common/extensions/IDataComponentPatchBuilderExtension"
       ],
-      "net/minecraft/class_2586$class_9473": [
-        "mekanism/neoshim/neoforge/common/extensions/IBlockEntityDataComponentInputExtension"
-      ],
       "net/minecraft/class_1792$class_1793": [
         "mekanism/neoshim/neoforge/common/extensions/IItemPropertiesExtension"
       ],

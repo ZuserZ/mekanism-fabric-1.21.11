@@ -2686,3 +2686,242 @@ for fix in REGISTRY_NBT_FIXES:
             registry_nbt_changed += 1
     path.write_bytes("".join(lines).encode("utf-8"))
 print(f"Registry/NBT migration: {registry_nbt_changed} lines changed")
+
+# Eighth pass: use explicit component type values instead of obsolete nested-interface injection.
+COMPONENT_FIXES = [
+  {
+    "file": "main/java/mekanism/common/attachments/containers/ContainerType.java",
+    "old": "ATTACHED attachedData = input.get(component);",
+    "new": "ATTACHED attachedData = input.get(component.get());"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/base/TileEntityMekanism.java",
+    "old": "FilterAware filterAware = input.get(MekanismDataComponents.FILTER_AWARE);",
+    "new": "FilterAware filterAware = input.get(MekanismDataComponents.FILTER_AWARE.get());"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/base/TileEntityMekanism.java",
+    "old": "setControlType(input.getOrDefault(MekanismDataComponents.REDSTONE_CONTROL, getControlType()));",
+    "new": "setControlType(input.getOrDefault(MekanismDataComponents.REDSTONE_CONTROL.get(), getControlType()));"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/component/TileComponentUpgrade.java",
+    "old": "UpgradeAware upgradeAware = input.get(MekanismDataComponents.UPGRADES);",
+    "new": "UpgradeAware upgradeAware = input.get(MekanismDataComponents.UPGRADES.get());"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/component/TileComponentSecurity.java",
+    "old": "securityMode = input.getOrDefault(MekanismDataComponents.SECURITY, securityMode);",
+    "new": "securityMode = input.getOrDefault(MekanismDataComponents.SECURITY.get(), securityMode);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/component/TileComponentSecurity.java",
+    "old": "setOwnerUUID(input.getOrDefault(MekanismDataComponents.OWNER, ownerUUID));",
+    "new": "setOwnerUUID(input.getOrDefault(MekanismDataComponents.OWNER.get(), ownerUUID));"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/component/TileComponentEjector.java",
+    "old": "AttachedEjector ejector = input.get(MekanismDataComponents.EJECTOR);",
+    "new": "AttachedEjector ejector = input.get(MekanismDataComponents.EJECTOR.get());"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/component/TileComponentConfig.java",
+    "old": "AttachedSideConfig sideConfig = input.get(MekanismDataComponents.SIDE_CONFIG);",
+    "new": "AttachedSideConfig sideConfig = input.get(MekanismDataComponents.SIDE_CONFIG.get());"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityDigitalMiner.java",
+    "old": "setRadius(Math.min(input.getOrDefault(MekanismDataComponents.RADIUS, radius), MekanismConfig.general.minerMaxRadius.get()));",
+    "new": "setRadius(Math.min(input.getOrDefault(MekanismDataComponents.RADIUS.get(), radius), MekanismConfig.general.minerMaxRadius.get()));"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityDigitalMiner.java",
+    "old": "int newMinY = input.getOrDefault(MekanismDataComponents.MIN_Y, minY);",
+    "new": "int newMinY = input.getOrDefault(MekanismDataComponents.MIN_Y.get(), minY);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityDigitalMiner.java",
+    "old": "int newMaxY = input.getOrDefault(MekanismDataComponents.MAX_Y, minY);",
+    "new": "int newMaxY = input.getOrDefault(MekanismDataComponents.MAX_Y.get(), minY);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityDigitalMiner.java",
+    "old": "doEject = input.getOrDefault(MekanismDataComponents.EJECT, doEject);",
+    "new": "doEject = input.getOrDefault(MekanismDataComponents.EJECT.get(), doEject);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityDigitalMiner.java",
+    "old": "doPull = input.getOrDefault(MekanismDataComponents.PULL, doPull);",
+    "new": "doPull = input.getOrDefault(MekanismDataComponents.PULL.get(), doPull);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityDigitalMiner.java",
+    "old": "setSilkTouch(input.getOrDefault(MekanismDataComponents.SILK_TOUCH, silkTouch));",
+    "new": "setSilkTouch(input.getOrDefault(MekanismDataComponents.SILK_TOUCH.get(), silkTouch));"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityDigitalMiner.java",
+    "old": "inverse = input.getOrDefault(MekanismDataComponents.INVERSE, inverse);",
+    "new": "inverse = input.getOrDefault(MekanismDataComponents.INVERSE.get(), inverse);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityDigitalMiner.java",
+    "old": "inverseReplaceTarget = input.getOrDefault(MekanismDataComponents.REPLACE_STACK, inverseReplaceTarget);",
+    "new": "inverseReplaceTarget = input.getOrDefault(MekanismDataComponents.REPLACE_STACK.get(), inverseReplaceTarget);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityDigitalMiner.java",
+    "old": "inverseRequiresReplacement = input.getOrDefault(MekanismDataComponents.INVERSE_REQUIRES_REPLACE, inverseRequiresReplacement);",
+    "new": "inverseRequiresReplacement = input.getOrDefault(MekanismDataComponents.INVERSE_REQUIRES_REPLACE.get(), inverseRequiresReplacement);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityDigitalMiner.java",
+    "old": "overflow.putAll(input.getOrDefault(MekanismDataComponents.OVERFLOW_AWARE, OverflowAware.EMPTY).overflow());",
+    "new": "overflow.putAll(input.getOrDefault(MekanismDataComponents.OVERFLOW_AWARE.get(), OverflowAware.EMPTY).overflow());"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/factory/TileEntityFactory.java",
+    "old": "sorting = input.getOrDefault(MekanismDataComponents.SORTING, sorting);",
+    "new": "sorting = input.getOrDefault(MekanismDataComponents.SORTING.get(), sorting);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityDimensionalStabilizer.java",
+    "old": "StabilizedChunks chunksToLoad = input.getOrDefault(MekanismDataComponents.STABILIZER_CHUNKS, StabilizedChunks.NONE);",
+    "new": "StabilizedChunks chunksToLoad = input.getOrDefault(MekanismDataComponents.STABILIZER_CHUNKS.get(), StabilizedChunks.NONE);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/qio/TileEntityQIODashboard.java",
+    "old": "insertIntoFrequency = input.getOrDefault(MekanismDataComponents.INSERT_INTO_FREQUENCY, insertIntoFrequency);",
+    "new": "insertIntoFrequency = input.getOrDefault(MekanismDataComponents.INSERT_INTO_FREQUENCY.get(), insertIntoFrequency);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/TileEntityChemicalTank.java",
+    "old": "dumping = input.getOrDefault(MekanismDataComponents.DUMP_MODE, dumping);",
+    "new": "dumping = input.getOrDefault(MekanismDataComponents.DUMP_MODE.get(), dumping);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/TileEntityFluidTank.java",
+    "old": "editMode = input.getOrDefault(MekanismDataComponents.EDIT_MODE, editMode);",
+    "new": "editMode = input.getOrDefault(MekanismDataComponents.EDIT_MODE.get(), editMode);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/TileEntityPersonalStorage.java",
+    "old": "UUID owner = input.get(MekanismDataComponents.OWNER);",
+    "new": "UUID owner = input.get(MekanismDataComponents.OWNER.get());"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/TileEntityPersonalStorage.java",
+    "old": "input.get(MekanismDataComponents.PERSONAL_STORAGE_ID), owner).orElse(null);",
+    "new": "input.get(MekanismDataComponents.PERSONAL_STORAGE_ID.get()), owner).orElse(null);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/TileEntityBin.java",
+    "old": "binSlot.setLockStack(input.getOrDefault(MekanismDataComponents.LOCK, LockData.EMPTY).lock());",
+    "new": "binSlot.setLockStack(input.getOrDefault(MekanismDataComponents.LOCK.get(), LockData.EMPTY).lock());"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/laser/TileEntityLaserAmplifier.java",
+    "old": "updateMinThreshold(input.getOrDefault(MekanismDataComponents.MIN_THRESHOLD, minThreshold));",
+    "new": "updateMinThreshold(input.getOrDefault(MekanismDataComponents.MIN_THRESHOLD.get(), minThreshold));"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/laser/TileEntityLaserAmplifier.java",
+    "old": "updateMaxThreshold(input.getOrDefault(MekanismDataComponents.MAX_THRESHOLD, maxThreshold));",
+    "new": "updateMaxThreshold(input.getOrDefault(MekanismDataComponents.MAX_THRESHOLD.get(), maxThreshold));"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/laser/TileEntityLaserAmplifier.java",
+    "old": "setDelay(input.getOrDefault(MekanismDataComponents.DELAY, delay));",
+    "new": "setDelay(input.getOrDefault(MekanismDataComponents.DELAY.get(), delay));"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/laser/TileEntityLaserAmplifier.java",
+    "old": "outputMode = input.getOrDefault(MekanismDataComponents.REDSTONE_OUTPUT, outputMode);",
+    "new": "outputMode = input.getOrDefault(MekanismDataComponents.REDSTONE_OUTPUT.get(), outputMode);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/TileEntityLogisticalSorter.java",
+    "old": "color = input.get(MekanismDataComponents.COLOR);",
+    "new": "color = input.get(MekanismDataComponents.COLOR.get());"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/TileEntityLogisticalSorter.java",
+    "old": "autoEject = input.getOrDefault(MekanismDataComponents.EJECT, autoEject);",
+    "new": "autoEject = input.getOrDefault(MekanismDataComponents.EJECT.get(), autoEject);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/TileEntityLogisticalSorter.java",
+    "old": "roundRobin = input.getOrDefault(MekanismDataComponents.ROUND_ROBIN, roundRobin);",
+    "new": "roundRobin = input.getOrDefault(MekanismDataComponents.ROUND_ROBIN.get(), roundRobin);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/TileEntityLogisticalSorter.java",
+    "old": "singleItem = input.getOrDefault(MekanismDataComponents.SINGLE_ITEM, singleItem);",
+    "new": "singleItem = input.getOrDefault(MekanismDataComponents.SINGLE_ITEM.get(), singleItem);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityRotaryCondensentrator.java",
+    "old": "mode = input.getOrDefault(MekanismDataComponents.ROTARY_MODE, mode);",
+    "new": "mode = input.getOrDefault(MekanismDataComponents.ROTARY_MODE.get(), mode);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityElectrolyticSeparator.java",
+    "old": "dumpLeft = input.getOrDefault(MekanismDataComponents.DUMP_MODE, dumpLeft);",
+    "new": "dumpLeft = input.getOrDefault(MekanismDataComponents.DUMP_MODE.get(), dumpLeft);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityElectrolyticSeparator.java",
+    "old": "dumpRight = input.getOrDefault(MekanismDataComponents.SECONDARY_DUMP_MODE, dumpRight);",
+    "new": "dumpRight = input.getOrDefault(MekanismDataComponents.SECONDARY_DUMP_MODE.get(), dumpRight);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityResistiveHeater.java",
+    "old": "energyContainer.updateEnergyUsage(input.getOrDefault(MekanismDataComponents.ENERGY_USAGE, BASE_USAGE));",
+    "new": "energyContainer.updateEnergyUsage(input.getOrDefault(MekanismDataComponents.ENERGY_USAGE.get(), BASE_USAGE));"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/qio/TileEntityQIOExporter.java",
+    "old": "exportWithoutFilter = input.getOrDefault(MekanismDataComponents.AUTO, exportWithoutFilter);",
+    "new": "exportWithoutFilter = input.getOrDefault(MekanismDataComponents.AUTO.get(), exportWithoutFilter);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/qio/TileEntityQIOExporter.java",
+    "old": "roundRobin = input.getOrDefault(MekanismDataComponents.ROUND_ROBIN, roundRobin);",
+    "new": "roundRobin = input.getOrDefault(MekanismDataComponents.ROUND_ROBIN.get(), roundRobin);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/qio/TileEntityQIOImporter.java",
+    "old": "importWithoutFilter = input.getOrDefault(MekanismDataComponents.AUTO, importWithoutFilter);",
+    "new": "importWithoutFilter = input.getOrDefault(MekanismDataComponents.AUTO.get(), importWithoutFilter);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/qio/TileEntityQIORedstoneAdapter.java",
+    "old": "itemType = input.getOrDefault(MekanismDataComponents.ITEM_TARGET, Optional.empty()).orElse(null);",
+    "new": "itemType = input.getOrDefault(MekanismDataComponents.ITEM_TARGET.get(), Optional.empty()).orElse(null);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/qio/TileEntityQIORedstoneAdapter.java",
+    "old": "count = input.getOrDefault(MekanismDataComponents.LONG_AMOUNT, count);",
+    "new": "count = input.getOrDefault(MekanismDataComponents.LONG_AMOUNT.get(), count);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/qio/TileEntityQIORedstoneAdapter.java",
+    "old": "fuzzy = input.getOrDefault(MekanismDataComponents.FUZZY, fuzzy);",
+    "new": "fuzzy = input.getOrDefault(MekanismDataComponents.FUZZY.get(), fuzzy);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/qio/TileEntityQIORedstoneAdapter.java",
+    "old": "inverted = input.getOrDefault(MekanismDataComponents.INVERSE, inverted);",
+    "new": "inverted = input.getOrDefault(MekanismDataComponents.INVERSE.get(), inverted);"
+  }
+]
+component_changed = 0
+for fix in COMPONENT_FIXES:
+    path = SRC / fix["file"]
+    lines = path.read_bytes().decode("utf-8").splitlines(keepends=True)
+    for idx, line in enumerate(lines):
+        if line.strip() == fix["old"]:
+            lines[idx] = line.replace(fix["old"], fix["new"], 1)
+            component_changed += 1
+    path.write_bytes("".join(lines).encode("utf-8"))
+print(f"Component getter migration: {component_changed} lines changed")

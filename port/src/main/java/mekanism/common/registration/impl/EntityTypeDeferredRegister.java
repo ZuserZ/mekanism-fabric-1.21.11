@@ -58,7 +58,7 @@ public class EntityTypeDeferredRegister extends MekanismDeferredRegister<EntityT
     }
 
     public <ENTITY extends Entity> MekanismDeferredHolder<EntityType<?>, EntityType<ENTITY>> registerBuilder(String name, Supplier<EntityType.Builder<ENTITY>> builder) {
-        return register(name, () -> builder.get().build(name));
+        return register(name, () -> builder.get().build(net.minecraft.resources.ResourceKey.create(Registries.ENTITY_TYPE, net.minecraft.resources.Identifier.fromNamespaceAndPath(getNamespace(), name))));
     }
 
     @Override

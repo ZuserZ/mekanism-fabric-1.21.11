@@ -27,7 +27,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.world.level.block.entity.BlockEntityType.BlockEntitySupplier;
+import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import mekanism.neoshim.bus.api.IEventBus;
 import mekanism.neoshim.fml.loading.FMLEnvironment;
 import mekanism.neoshim.neoforge.capabilities.BlockCapability;
@@ -43,7 +43,7 @@ public class TileEntityTypeDeferredRegister extends MekanismDeferredRegister<Blo
         super(Registries.BLOCK_ENTITY_TYPE, modid, TileEntityTypeRegistryObject::new);
     }
 
-    public <BE extends TileEntityMekanism> BlockEntityTypeBuilder<BE> mekBuilder(DeferredHolder<Block, ?> block, BlockEntitySupplier<? extends BE> factory) {
+    public <BE extends TileEntityMekanism> BlockEntityTypeBuilder<BE> mekBuilder(DeferredHolder<Block, ?> block, FabricBlockEntityTypeBuilder.Factory<? extends BE> factory) {
         BooleanSupplier hasSecurity = () -> Attribute.has(block, AttributeSecurity.class);
         BlockEntityTypeBuilder<BE> builder = this.<BE>builder(block, factory)
               //Delay the attachment of these and only attach them if we know they should be exposed rather than filtering in the provider itself
@@ -61,7 +61,7 @@ public class TileEntityTypeDeferredRegister extends MekanismDeferredRegister<Blo
         return builder;
     }
 
-    public <BE extends BlockEntity> BlockEntityTypeBuilder<BE> builder(DeferredHolder<Block, ?> block, BlockEntitySupplier<? extends BE> factory) {
+    public <BE extends BlockEntity> BlockEntityTypeBuilder<BE> builder(DeferredHolder<Block, ?> block, FabricBlockEntityTypeBuilder.Factory<? extends BE> factory) {
         return new BlockEntityTypeBuilder<>(block, factory);
     }
 
@@ -90,14 +90,14 @@ public class TileEntityTypeDeferredRegister extends MekanismDeferredRegister<Blo
     public class BlockEntityTypeBuilder<BE extends BlockEntity> {
 
         private final DeferredHolder<Block, ?> block;
-        private final BlockEntityType.BlockEntitySupplier<? extends BE> factory;
+        private final FabricBlockEntityTypeBuilder.Factory<? extends BE> factory;
         private final List<CapabilityData<BE, ?, ?>> capabilityProviders = new ArrayList<>();
         @Nullable
         private BlockEntityTicker<BE> clientTicker;
         @Nullable
         private BlockEntityTicker<BE> serverTicker;
 
-        BlockEntityTypeBuilder(DeferredHolder<Block, ?> block, BlockEntityType.BlockEntitySupplier<? extends BE> factory) {
+        BlockEntityTypeBuilder(DeferredHolder<Block, ?> block, FabricBlockEntityTypeBuilder.Factory<? extends BE> factory) {
             this.block = block;
             this.factory = factory;
         }
@@ -172,7 +172,7 @@ public class TileEntityTypeDeferredRegister extends MekanismDeferredRegister<Blo
         @SuppressWarnings("ConstantConditions")
         public TileEntityTypeRegistryObject<BE> build() {
             //Note: There is no data fixer type as forge does not currently have a way exposing data fixers to mods yet
-            TileEntityTypeRegistryObject<BE> holder = registerMek(block.getId().getPath(), () -> BlockEntityType.Builder.<BE>of(factory, block.value()).build(null));
+            TileEntityTypeRegistryObject<BE> holder = registerMek(block.getId().getPath(), () -> FabricBlockEntityTypeBuilder.<BE>create(factory, block.value()).build());
             holder.tickers(clientTicker, serverTicker);
             holder.capabilities(capabilityProviders.isEmpty() ? null : capabilityProviders);
             return holder;
