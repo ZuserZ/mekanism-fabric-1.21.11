@@ -204,3 +204,14 @@ for path in sorted(SRC.rglob("*.java")):
         path.write_bytes(migrated.encode("utf-8"))
         second_changed += 1
 print(f"Second mapping migration: {second_changed} files changed")
+
+# Build #5: class_9473 retained its intermediary identity but is now the
+# general DataComponentGetter interface (BlockEntity.applyImplicitComponents).
+# Preserve the existing supplier overload injection on that same identity.
+for path in sorted(SRC.rglob("*.java")):
+    data = path.read_bytes().decode("utf-8")
+    migrated = data.replace("BlockEntity.DataComponentInput", "net.minecraft.core.component.DataComponentGetter")
+    migrated = migrated.replace("import net.minecraft.world.level.block.entity.net.minecraft.core.component.DataComponentGetter;", "import net.minecraft.core.component.DataComponentGetter;")
+    migrated = re.sub(r"\bDataComponentInput\b", "net.minecraft.core.component.DataComponentGetter", migrated)
+    if migrated != data:
+        path.write_bytes(migrated.encode("utf-8"))
