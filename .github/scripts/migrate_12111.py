@@ -2457,3 +2457,232 @@ helper_data = helper_data.rstrip()[:-1] + """
 }
 """
 helper.write_text(helper_data, encoding="utf-8")
+
+# Seventh pass: verified registry value/holder distinction and typed NBT defaults.
+REGISTRY_NBT_FIXES = [
+  {
+    "file": "fabric/java/mekanism/neoshim/neoforge/registries/DeferredHolder.java",
+    "old": "return (Registry<R>) BuiltInRegistries.REGISTRY.get(this.key.registry());",
+    "new": "return (Registry<R>) BuiltInRegistries.REGISTRY.getValue(this.key.registry());"
+  },
+  {
+    "file": "api/java/mekanism/api/text/TextComponentUtil.java",
+    "old": "case Item item -> current = item.getDescription().copy();",
+    "new": "case Item item -> current = item.getName().copy();"
+  },
+  {
+    "file": "api/java/mekanism/api/text/TextComponentUtil.java",
+    "old": "current = item.getDescription().copy();",
+    "new": "current = item.getName().copy();"
+  },
+  {
+    "file": "api/java/mekanism/api/datamaps/chemical/ChemicalSolidTag.java",
+    "old": "return BuiltInRegistries.ITEM.getTag(solidRepresentation);",
+    "new": "return BuiltInRegistries.ITEM.get(solidRepresentation);"
+  },
+  {
+    "file": "api/java/mekanism/api/recipes/ingredients/chemical/TagChemicalIngredient.java",
+    "old": "return MekanismAPI.CHEMICAL_REGISTRY.getTag(tag())",
+    "new": "return MekanismAPI.CHEMICAL_REGISTRY.get(tag())"
+  },
+  {
+    "file": "api/java/mekanism/api/recipes/ingredients/chemical/TagChemicalIngredient.java",
+    "old": "Optional<Named<Chemical>> registryTag = MekanismAPI.CHEMICAL_REGISTRY.getTag(tag());",
+    "new": "Optional<Named<Chemical>> registryTag = MekanismAPI.CHEMICAL_REGISTRY.get(tag());"
+  },
+  {
+    "file": "api/java/mekanism/api/Upgrade.java",
+    "old": "int installed = Math.max(compound.getInt(SerializationConstants.AMOUNT), 0);",
+    "new": "int installed = Math.max(compound.getInt(SerializationConstants.AMOUNT).orElse(0), 0);"
+  },
+  {
+    "file": "fabric/java/mekanism/neoshim/neoforge/registries/DeferredRegister.java",
+    "old": "return (Registry<T>) net.minecraft.core.registries.BuiltInRegistries.REGISTRY.get(this.registryKey.identifier());",
+    "new": "return (Registry<T>) net.minecraft.core.registries.BuiltInRegistries.REGISTRY.getValue(this.registryKey.identifier());"
+  },
+  {
+    "file": "main/java/mekanism/common/integration/computer/BaseComputerHelper.java",
+    "old": "return BuiltInRegistries.ITEM.get(itemName);",
+    "new": "return BuiltInRegistries.ITEM.getValue(itemName);"
+  },
+  {
+    "file": "main/java/mekanism/common/content/oredictionificator/OredictionificatorFilter.java",
+    "old": "filterTag = filterLocation == null ? null : getRegistry().getTag(filterLocation).orElse(null);",
+    "new": "filterTag = filterLocation == null ? null : getRegistry().get(filterLocation).orElse(null);"
+  },
+  {
+    "file": "main/java/mekanism/common/content/oredictionificator/OredictionificatorFilter.java",
+    "old": "if (filterLocation != null && getRegistry().getTag(filterLocation).isPresent()) {",
+    "new": "if (filterLocation != null && getRegistry().get(filterLocation).isPresent()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/content/network/transmitter/Transmitter.java",
+    "old": "int[] raw = tag.getIntArray(SerializationConstants.CONNECTION);",
+    "new": "int[] raw = tag.getIntArray(SerializationConstants.CONNECTION).orElse(new int[0]);"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/frequency/FrequencyManager.java",
+    "old": "DataResult<FREQ> parsed = codec.parse(registryOps, list.getCompound(i));",
+    "new": "DataResult<FREQ> parsed = codec.parse(registryOps, list.getCompoundOrEmpty(i));"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/component/TileComponentEjector.java",
+    "old": "int[] colors = ejectorNBT.getIntArray(SerializationConstants.INPUT_COLOR);",
+    "new": "int[] colors = ejectorNBT.getIntArray(SerializationConstants.INPUT_COLOR).orElse(new int[0]);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/component/TileComponentConfig.java",
+    "old": "int[] sideData = configNBT.getIntArray(configKey);",
+    "new": "int[] sideData = configNBT.getIntArray(configKey).orElse(new int[0]);"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/multiblock/MultiblockCache.java",
+    "old": "tag.putInt(getStoredTagKey(), Math.max(stored, tag.getInt(getStoredTagKey())));",
+    "new": "tag.putInt(getStoredTagKey(), Math.max(stored, tag.getInt(getStoredTagKey()).orElse(0)));"
+  },
+  {
+    "file": "main/java/mekanism/common/content/filter/FilterManager.java",
+    "old": "DataResult<IFilter<?>> decoded = BaseFilter.GENERIC_CODEC.parse(serializationContext, tagList.getCompound(i));",
+    "new": "DataResult<IFilter<?>> decoded = BaseFilter.GENERIC_CODEC.parse(serializationContext, tagList.getCompoundOrEmpty(i));"
+  },
+  {
+    "file": "main/java/mekanism/common/content/network/transmitter/DiversionTransporter.java",
+    "old": "int[] modeIndices = tag.getIntArray(SerializationConstants.MODE);",
+    "new": "int[] modeIndices = tag.getIntArray(SerializationConstants.MODE).orElse(new int[0]);"
+  },
+  {
+    "file": "main/java/mekanism/common/content/qio/QIOGlobalItemLookup.java",
+    "old": "loadItemData(nbt.getCompound(SerializationConstants.ITEMS), provider);",
+    "new": "loadItemData(nbt.getCompoundOrEmpty(SerializationConstants.ITEMS), provider);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/factory/TileEntityFactory.java",
+    "old": "int[] savedProgress = nbt.getIntArray(SerializationConstants.PROGRESS);",
+    "new": "int[] savedProgress = nbt.getIntArray(SerializationConstants.PROGRESS).orElse(new int[0]);"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "int[] list = nbt.getIntArray(key);",
+    "new": "int[] list = nbt.getIntArray(key).orElse(new int[0]);"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "setter.accept(nbt.getByte(key));",
+    "new": "setter.accept(nbt.getByte(key).orElse((byte) 0));"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "setter.accept(nbt.getBoolean(key));",
+    "new": "setter.accept(nbt.getBoolean(key).orElse(false));"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "setter.accept(nbt.getShort(key));",
+    "new": "setter.accept(nbt.getShort(key).orElse((short) 0));"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "setter.accept(nbt.getLong(key));",
+    "new": "setter.accept(nbt.getLong(key).orElse(0L));"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "setter.accept(nbt.getFloat(key));",
+    "new": "setter.accept(nbt.getFloat(key).orElse(0F));"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "setter.accept(nbt.getByteArray(key));",
+    "new": "setter.accept(nbt.getByteArray(key).orElse(new byte[0]));"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "setter.accept(nbt.getIntArray(key));",
+    "new": "setter.accept(nbt.getIntArray(key).orElse(new int[0]));"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "setter.accept(nbt.getLongArray(key));",
+    "new": "setter.accept(nbt.getLongArray(key).orElse(new long[0]));"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "Identifier value = Identifier.tryParse(nbt.getString(key));",
+    "new": "Identifier value = Identifier.tryParse(nbt.getString(key).orElse(\"\"));"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/qio/TileEntityQIODriveArray.java",
+    "old": "byte[] status = tag.getByteArray(SerializationConstants.DRIVES);",
+    "new": "byte[] status = tag.getByteArray(SerializationConstants.DRIVES).orElse(new byte[0]);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityDimensionalStabilizer.java",
+    "old": "byte[] chunksToLoad = dataMap.getByteArray(SerializationConstants.STABILIZER_CHUNKS_TO_LOAD);",
+    "new": "byte[] chunksToLoad = dataMap.getByteArray(SerializationConstants.STABILIZER_CHUNKS_TO_LOAD).orElse(new byte[0]);"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/radiation/Meltdown.java",
+    "old": "tag.getDouble(SerializationConstants.MAGNITUDE),",
+    "new": "tag.getDouble(SerializationConstants.MAGNITUDE).orElse(0D),"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityOredictionificator.java",
+    "old": "if (BuiltInRegistries.ITEM.getTag(TagKey.create(Registries.ITEM, tag)).isPresent()) {",
+    "new": "if (BuiltInRegistries.ITEM.get(TagKey.create(Registries.ITEM, tag)).isPresent()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/factory/TileEntityItemStackChemicalToItemStackFactory.java",
+    "old": "long[] savedUsed = nbt.getLongArray(SerializationConstants.USED_SO_FAR);",
+    "new": "long[] savedUsed = nbt.getLongArray(SerializationConstants.USED_SO_FAR).orElse(new long[0]);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/qio/TileEntityQIORedstoneAdapter.java",
+    "old": "Item item = BuiltInRegistries.ITEM.get(itemName);",
+    "new": "Item item = BuiltInRegistries.ITEM.getValue(itemName);"
+  },
+  {
+    "file": "main/java/mekanism/common/integration/computer/SpecialConverters.java",
+    "old": "return BuiltInRegistries.ITEM.get(itemName);",
+    "new": "return BuiltInRegistries.ITEM.getValue(itemName);"
+  },
+  {
+    "file": "main/java/mekanism/client/recipe_viewer/jei/JEIAliasHelper.java",
+    "old": "return registry.getTag(tag)",
+    "new": "return registry.get(tag)"
+  },
+  {
+    "file": "main/java/mekanism/client/recipe_viewer/jei/ChemicalStackHelper.java",
+    "old": "Optional<Named<Chemical>> optionalTag = MekanismAPI.CHEMICAL_REGISTRY.getTag(tagKey);",
+    "new": "Optional<Named<Chemical>> optionalTag = MekanismAPI.CHEMICAL_REGISTRY.get(tagKey);"
+  },
+  {
+    "file": "main/java/mekanism/client/recipe_viewer/RecipeViewerUtils.java",
+    "old": "BuiltInRegistries.ITEM.getTag(oreTag).ifPresent(tags::add);",
+    "new": "BuiltInRegistries.ITEM.get(oreTag).ifPresent(tags::add);"
+  },
+  {
+    "file": "fabric/java/mekanism/fabric/client/ScreenshotDriver.java",
+    "old": "return BuiltInRegistries.BLOCK.get(Identifier.fromNamespaceAndPath(\"mekanism\", id));",
+    "new": "return BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath(\"mekanism\", id));"
+  },
+  {
+    "file": "fabric/java/mekanism/fabric/bridge/ModBusLifecycle.java",
+    "old": "Registry<?> registry = BuiltInRegistries.REGISTRY.get(key.identifier());",
+    "new": "Registry<?> registry = BuiltInRegistries.REGISTRY.getValue(key.identifier());"
+  },
+  {
+    "file": "fabric/java/mekanism/neoshim/neoforge/fluids/crafting/TagFluidIngredient.java",
+    "old": "return BuiltInRegistries.FLUID.getTag(tag).stream().flatMap(named -> named.stream()).filter(FluidIngredient::isNotEmptyFluid)",
+    "new": "return BuiltInRegistries.FLUID.get(tag).stream().flatMap(named -> named.stream()).filter(FluidIngredient::isNotEmptyFluid)"
+  }
+]
+registry_nbt_changed = 0
+for fix in REGISTRY_NBT_FIXES:
+    path = SRC / fix["file"]
+    lines = path.read_bytes().decode("utf-8").splitlines(keepends=True)
+    for idx, line in enumerate(lines):
+        if line.strip() == fix["old"]:
+            lines[idx] = line.replace(fix["old"], fix["new"], 1)
+            registry_nbt_changed += 1
+    path.write_bytes("".join(lines).encode("utf-8"))
+print(f"Registry/NBT migration: {registry_nbt_changed} lines changed")
