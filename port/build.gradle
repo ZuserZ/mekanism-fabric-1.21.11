@@ -53,8 +53,8 @@ def excludedFromCompile = [
         'mekanism/client/render/MekanismCurioRenderer.java',
         // Third-party integrations compiled against NeoForge builds of other mods - phase 9
         // CraftTweaker add-on bridges whose targets do not exist on Fabric 1.21.1 (ProjectE, JeiTweaker)
-        'mekanism/common/integration/crafttweaker/projecte/**',
-        'mekanism/common/integration/crafttweaker/jeitweaker/**',
+        // Temporarily disabled for the Minecraft 1.21.11 migration.
+        'mekanism/common/integration/crafttweaker/**',
         'mekanism/common/integration/framedblocks/**',
         'mekanism/common/integration/jsonthings/**',
         // The One Probe has no Fabric build (Jade and WTHIT are supported)
@@ -153,6 +153,7 @@ loom {
     }
     accessWidenerPath = file('src/fabric/resources/mekanism.accesswidener')
     mixin {
+        useLegacyMixinAp = true
         defaultRefmapName = 'mekanism_fabric.refmap.json'
     }
     runs {
@@ -219,29 +220,24 @@ dependencies {
     implementation(include('org.apache.maven:maven-artifact:3.9.9')) { transitive = false }
 
     // Third-party APIs (compile only) so upstream's integration-facing code compiles unchanged. Runtime integrations are phase 9.
-    compileOnly("mezz.jei:jei-${minecraft_version}-common-api:${jei_version}")
+    modCompileOnly("mezz.jei:jei-${minecraft_version}-common-api:${jei_version}")
     modCompileOnly("mezz.jei:jei-${minecraft_version}-fabric-api:${jei_version}")
     modCompileOnly("dev.emi:emi-fabric:${emi_version}:api")
-    modCompileOnly("mcp.mobius.waila:wthit-api:fabric-${wthit_version}") { transitive = false }
+    modCompileOnly("maven.modrinth:wthit:jYmAXpSY") { transitive = false }
     modCompileOnly("maven.modrinth:jade:${jade_version}") { transitive = false }
     // "Looking at" overlays at dev runtime: -Plooking_at=jade|wthit (verification runs only; never bundled)
     if (project.findProperty('looking_at') == 'jade') {
         modLocalRuntime("maven.modrinth:jade:${jade_version}")
     } else if (project.findProperty('looking_at') == 'wthit') {
-        modLocalRuntime("mcp.mobius.waila:wthit:fabric-${wthit_version}")
+        modLocalRuntime("maven.modrinth:wthit:jYmAXpSY")
         modLocalRuntime("lol.bai:badpackets:fabric-${badpackets_version}")
     }
-    modCompileOnly("com.blamejared.crafttweaker:CraftTweaker-fabric-${minecraft_version}:${crafttweaker_version}") { transitive = false }
     modCompileOnly("maven.modrinth:female-gender:${wildfire_gender_version}") { transitive = false }
     modCompileOnly("dev.emi:trinkets:${trinkets_version}") { transitive = false }
     modCompileOnly("org.ladysnake.cardinal-components-api:cardinal-components-base:${cca_version}") { transitive = false }
     // Accessory slots at dev runtime: -Paccessories=trinkets (verification runs only; never bundled)
     if (project.findProperty('accessories') == 'trinkets') {
         modLocalRuntime("dev.emi:trinkets:${trinkets_version}")
-    }
-    // CraftTweaker at dev runtime: -Ptweaker=crt (verification runs only; never bundled)
-    if (project.findProperty('tweaker') == 'crt') {
-        modLocalRuntime("com.blamejared.crafttweaker:CraftTweaker-fabric-${minecraft_version}:${crafttweaker_version}")
     }
     // Wildfire's Female Gender Mod at dev runtime: -Pgender=true (verification runs only; never bundled)
     if (project.findProperty('gender') == 'true') {
@@ -257,7 +253,7 @@ dependencies {
     } else if (project.findProperty('recipe_viewer') == 'emi') {
         modLocalRuntime("dev.emi:emi-fabric:${emi_version}")
     }
-    compileOnly("cc.tweaked:cc-tweaked-${minecraft_version}-common-api:${cc_tweaked_version}")
+    modCompileOnly("cc.tweaked:cc-tweaked-${minecraft_version}-common-api:${cc_tweaked_version}")
 
     // Upstream's unit tests (src/test, plain JUnit 5 + jqwik)
     testImplementation("org.junit.jupiter:junit-jupiter-api:${junit_version}")
