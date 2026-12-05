@@ -3041,3 +3041,140 @@ migrate_file("api/java/mekanism/api/recipes/ingredients/creator/IItemStackIngred
     ("return from(Ingredient.of(stack), amount);", "return from(Ingredient.of(stack.getItem()), amount);"),
     ("Ingredient.of(Arrays.stream(items).map(ItemStack::new))", "Ingredient.of(Arrays.stream(items).map(Holder::value))"),
 ])
+
+
+# Batch 21: move Mekanism armor definitions from removed registries to
+# component-backed items. Keep the existing configured attributes and slots.
+armor_registry = SRC / "main/java/mekanism/common/registries/MekanismArmorMaterials.java"
+armor_registry.write_text("""package mekanism.common.registries;
+
+import java.util.Map;
+import java.util.function.Supplier;
+import mekanism.common.Mekanism;
+import mekanism.common.config.MekanismConfig;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.equipment.ArmorMaterial;
+import net.minecraft.world.item.equipment.ArmorType;
+import net.minecraft.world.item.equipment.EquipmentAssets;
+
+public final class MekanismArmorMaterials {
+    private MekanismArmorMaterials() {}
+
+    private static ArmorMaterial create(String name, Map<ArmorType, Integer> defense, int enchantability, float toughness, float knockback) {
+        return new ArmorMaterial(1, defense, enchantability, SoundEvents.ARMOR_EQUIP_GENERIC, toughness, knockback,
+              TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(Mekanism.MODID, "no_armor_repair")),
+              ResourceKey.create(EquipmentAssets.ROOT_ID, Identifier.fromNamespaceAndPath(Mekanism.MODID, name)));
+    }
+
+    public static final Supplier<ArmorMaterial> HAZMAT = () -> create("hazmat", Map.of(), 0, 0, 0);
+    public static final Supplier<ArmorMaterial> SCUBA_MASK = () -> create("scuba_mask", Map.of(), 9, 0, 0);
+    public static final Supplier<ArmorMaterial> SCUBA_GEAR = () -> create("scuba_gear", Map.of(), 0, 0, 0);
+    public static final Supplier<ArmorMaterial> FREE_RUNNERS = () -> create("free_runners", Map.of(), 0, 0, 0);
+    public static final Supplier<ArmorMaterial> JETPACK = () -> create("jetpack", Map.of(), 0, 0, 0);
+    public static final Supplier<ArmorMaterial> ARMORED_FREE_RUNNERS = () -> create("armored_free_runners",
+          Map.of(ArmorType.BOOTS, MekanismConfig.startup.armoredFreeRunnerArmor.get()), 0,
+          MekanismConfig.startup.armoredFreeRunnerToughness.get(), MekanismConfig.startup.armoredFreeRunnerKnockbackResistance.get());
+    public static final Supplier<ArmorMaterial> ARMORED_JETPACK = () -> create("armored_jetpack",
+          Map.of(ArmorType.CHESTPLATE, MekanismConfig.startup.armoredJetpackArmor.get()), 0,
+          MekanismConfig.startup.armoredJetpackToughness.get(), MekanismConfig.startup.armoredJetpackKnockbackResistance.get());
+    public static final Supplier<ArmorMaterial> MEKASUIT = () -> create("mekasuit",
+          Map.of(ArmorType.BOOTS, MekanismConfig.startup.mekaSuitBootsArmor.get(),
+                ArmorType.LEGGINGS, MekanismConfig.startup.mekaSuitPantsArmor.get(),
+                ArmorType.CHESTPLATE, MekanismConfig.startup.mekaSuitBodyArmorArmor.get(),
+                ArmorType.HELMET, MekanismConfig.startup.mekaSuitHelmetArmor.get()), 0,
+          MekanismConfig.startup.mekaSuitToughness.get(), MekanismConfig.startup.mekaSuitKnockbackResistance.get());
+}
+""", encoding="utf-8")
+
+gear = SRC / "main/java/mekanism/common/item/gear"
+(gear / "MekanismArmorItem.java").write_text("""package mekanism.common.item.gear;
+
+import java.util.function.Supplier;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.equipment.ArmorMaterial;
+import net.minecraft.world.item.equipment.ArmorType;
+import net.minecraft.world.item.equipment.Equippable;
+
+/** Shared component-backed base for the former ArmorItem subclasses. */
+public abstract class MekanismArmorItem extends Item {
+    protected final ArmorMaterial material;
+    protected final ArmorType type;
+
+    protected MekanismArmorItem(Supplier<ArmorMaterial> material, ArmorType type, Properties properties) {
+        this(material.get(), type, properties);
+    }
+
+    private MekanismArmorItem(ArmorMaterial material, ArmorType type, Properties properties) {
+        super(applyProperties(material, type, properties));
+        this.material = material;
+        this.type = type;
+    }
+
+    private static Properties applyProperties(ArmorMaterial material, ArmorType type, Properties props) {
+        Equippable.Builder equipment = Equippable.builder(type.getSlot()).setEquipSound(material.equipSound())
+              .setDamageOnHurt(false);
+        if ("hazmat".equals(material.assetId().identifier().getPath())) {
+            equipment.setAsset(material.assetId());
+        }
+        props.stacksTo(1).component(DataComponents.EQUIPPABLE, equipment.build())
+              .component(DataComponents.ATTRIBUTE_MODIFIERS, material.createAttributes(type));
+        if (material.enchantmentValue() > 0) {
+            props.enchantable(material.enchantmentValue());
+        }
+        return props;
+    }
+
+    public ArmorType getType() { return type; }
+    public EquipmentSlot getEquipmentSlot() { return type.getSlot(); }
+    public ArmorMaterial getMaterial() { return material; }
+}
+""", encoding="utf-8")
+
+for path in sorted(gear.glob("*.java")):
+    if path.name == "MekanismArmorItem.java":
+        continue
+    data = path.read_text(encoding="utf-8")
+    updated = data.replace("import net.minecraft.world.item.ArmorItem;\n", "")
+    updated = updated.replace("extends ArmorItem", "extends MekanismArmorItem")
+    if "Holder<ArmorMaterial>" in updated:
+        updated = updated.replace("Holder<ArmorMaterial>", "Supplier<ArmorMaterial>")
+        if "import java.util.function.Supplier;" not in updated:
+            updated = re.sub(r"(?m)^(package [^;]+;)", r"\1\n\nimport java.util.function.Supplier;", updated, count=1)
+    if path.name == "ItemHazmatSuitArmor.java":
+        updated = updated.replace("Type armorType", "ArmorType armorType").replace("getShieldingByArmor(Type type)", "getShieldingByArmor(ArmorType type)")
+        if "import net.minecraft.world.item.equipment.ArmorType;" not in updated:
+            updated = re.sub(r"(?m)^(package [^;]+;)", r"\1\n\nimport net.minecraft.world.item.equipment.ArmorType;", updated, count=1)
+    updated = updated.replace("material.value().enchantmentValue()", "material.enchantmentValue()")
+    updated = updated.replace("getMaterial().value().getDefense(getType())", "getMaterial().defense().getOrDefault(getType(), 0)")
+    updated = updated.replace("getMaterial().value().toughness()", "getMaterial().toughness()")
+    if updated != data:
+        path.write_text(updated, encoding="utf-8")
+
+migrate_file("main/java/mekanism/common/Mekanism.java", [
+    ("import mekanism.common.registries.MekanismArmorMaterials;\n", ""),
+    ("        MekanismArmorMaterials.ARMOR_MATERIALS.register(modEventBus);\n", ""),
+])
+migrate_file("main/java/mekanism/client/render/layer/MekanismArmorLayer.java", [
+    ("import net.minecraft.world.item.ArmorItem;", "import mekanism.common.item.gear.MekanismArmorItem;"),
+    ("item instanceof ArmorItem armorItem", "item instanceof MekanismArmorItem armorItem"),
+])
+
+# HDPE elytra is a normal item with the vanilla glider and equipment components.
+migrate_file("main/java/mekanism/common/item/gear/ItemHDPEElytra.java", [
+    ("import net.minecraft.world.item.ElytraItem;", "import net.minecraft.world.item.Item;\nimport net.minecraft.core.component.DataComponents;\nimport net.minecraft.world.item.equipment.Equippable;\nimport net.minecraft.world.item.equipment.EquipmentAssets;\nimport net.minecraft.util.Unit;"),
+    ("extends ElytraItem", "extends Item"),
+    ("super(properties);", "super(properties.component(DataComponents.GLIDER, Unit.INSTANCE)\n              .component(DataComponents.EQUIPPABLE, Equippable.builder(EquipmentSlot.CHEST).setAsset(EquipmentAssets.ELYTRA).build()));"),
+])
+
+# The vanilla dispenser owns equipment behavior rather than ArmorItem.
+migrate_file("main/java/mekanism/common/content/gear/MekaSuitDispenseBehavior.java", [
+    ("import net.minecraft.world.item.ArmorItem;", "import net.minecraft.core.dispenser.EquipmentDispenseItemBehavior;"),
+    ("ArmorItem.dispenseArmor(source, stack)", "EquipmentDispenseItemBehavior.dispenseEquipment(source, stack)"),
+])
+print("Batch 21: component-backed armor material and equipment migration complete")
