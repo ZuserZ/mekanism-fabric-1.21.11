@@ -1638,3 +1638,464 @@ for fix in API_FIXES:
     path.write_bytes("".join(lines).encode("utf-8"))
     api_changed += 1
 print(f"Third API migration: {api_changed} compiler-confirmed expressions changed")
+
+# Fourth pass: typed NBT compatibility and remaining compiler-confirmed expressions.
+LEGACY_FIXES = [
+  {
+    "file": "api/java/mekanism/api/Upgrade.java",
+    "old": "ListTag list = nbtTags.getList(SerializationConstants.UPGRADES, Tag.TAG_COMPOUND);",
+    "new": "ListTag list = mekanism.api.LegacyNbtAccess.list(nbtTags, SerializationConstants.UPGRADES, Tag.TAG_COMPOUND);"
+  },
+  {
+    "file": "main/java/mekanism/common/attachments/containers/ContainerType.java",
+    "old": "read(provider, tile.getLegacyGasTanks(), tag.getList(SerializationConstants.GAS_TANKS, Tag.TAG_COMPOUND));",
+    "new": "read(provider, tile.getLegacyGasTanks(), mekanism.api.LegacyNbtAccess.list(tag, SerializationConstants.GAS_TANKS, Tag.TAG_COMPOUND));"
+  },
+  {
+    "file": "main/java/mekanism/common/attachments/containers/ContainerType.java",
+    "old": "read(provider, tile.getLegacyInfuseTanks(), tag.getList(SerializationConstants.INFUSION_TANKS, Tag.TAG_COMPOUND));",
+    "new": "read(provider, tile.getLegacyInfuseTanks(), mekanism.api.LegacyNbtAccess.list(tag, SerializationConstants.INFUSION_TANKS, Tag.TAG_COMPOUND));"
+  },
+  {
+    "file": "main/java/mekanism/common/attachments/containers/ContainerType.java",
+    "old": "read(provider, tile.getLegacyPigmentTanks(), tag.getList(SerializationConstants.PIGMENT_TANKS, Tag.TAG_COMPOUND));",
+    "new": "read(provider, tile.getLegacyPigmentTanks(), mekanism.api.LegacyNbtAccess.list(tag, SerializationConstants.PIGMENT_TANKS, Tag.TAG_COMPOUND));"
+  },
+  {
+    "file": "main/java/mekanism/common/attachments/containers/ContainerType.java",
+    "old": "read(provider, tile.getLegacySlurryTanks(), tag.getList(SerializationConstants.SLURRY_TANKS, Tag.TAG_COMPOUND));",
+    "new": "read(provider, tile.getLegacySlurryTanks(), mekanism.api.LegacyNbtAccess.list(tag, SerializationConstants.SLURRY_TANKS, Tag.TAG_COMPOUND));"
+  },
+  {
+    "file": "main/java/mekanism/common/attachments/containers/ContainerType.java",
+    "old": "read(provider, containers, tag.getList(SerializationConstants.GAS_TANKS, Tag.TAG_COMPOUND));",
+    "new": "read(provider, containers, mekanism.api.LegacyNbtAccess.list(tag, SerializationConstants.GAS_TANKS, Tag.TAG_COMPOUND));"
+  },
+  {
+    "file": "main/java/mekanism/common/attachments/containers/ContainerType.java",
+    "old": "read(provider, containers, tag.getList(SerializationConstants.INFUSION_TANKS, Tag.TAG_COMPOUND));",
+    "new": "read(provider, containers, mekanism.api.LegacyNbtAccess.list(tag, SerializationConstants.INFUSION_TANKS, Tag.TAG_COMPOUND));"
+  },
+  {
+    "file": "main/java/mekanism/common/attachments/containers/ContainerType.java",
+    "old": "read(provider, containers, tag.getList(SerializationConstants.PIGMENT_TANKS, Tag.TAG_COMPOUND));",
+    "new": "read(provider, containers, mekanism.api.LegacyNbtAccess.list(tag, SerializationConstants.PIGMENT_TANKS, Tag.TAG_COMPOUND));"
+  },
+  {
+    "file": "main/java/mekanism/common/attachments/containers/ContainerType.java",
+    "old": "read(provider, containers, tag.getList(SerializationConstants.SLURRY_TANKS, Tag.TAG_COMPOUND));",
+    "new": "read(provider, containers, mekanism.api.LegacyNbtAccess.list(tag, SerializationConstants.SLURRY_TANKS, Tag.TAG_COMPOUND));"
+  },
+  {
+    "file": "main/java/mekanism/common/attachments/containers/ContainerType.java",
+    "old": "read(provider, containers, tag.getList(containerTag, Tag.TAG_COMPOUND));",
+    "new": "read(provider, containers, mekanism.api.LegacyNbtAccess.list(tag, containerTag, Tag.TAG_COMPOUND));"
+  },
+  {
+    "file": "main/java/mekanism/common/content/transporter/TransporterStack.java",
+    "old": "} else if (nbtTags.contains(SerializationConstants.ITEM, Tag.TAG_COMPOUND)) {//TODO - 1.22: Remove this legacy way of loading data",
+    "new": "} else if (mekanism.api.LegacyNbtAccess.contains(nbtTags, SerializationConstants.ITEM, Tag.TAG_COMPOUND)) {//TODO - 1.22: Remove this legacy way of loading data"
+  },
+  {
+    "file": "main/java/mekanism/common/content/network/transmitter/Transmitter.java",
+    "old": "if (tag.hasUUID(SerializationConstants.NETWORK)) {",
+    "new": "if (tag.read(SerializationConstants.NETWORK, net.minecraft.core.UUIDUtil.CODEC).isPresent()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/content/network/transmitter/Transmitter.java",
+    "old": "UUID networkID = tag.getUUID(SerializationConstants.NETWORK);",
+    "new": "UUID networkID = tag.read(SerializationConstants.NETWORK, net.minecraft.core.UUIDUtil.CODEC).orElseThrow();"
+  },
+  {
+    "file": "main/java/mekanism/common/content/network/transmitter/Transmitter.java",
+    "old": "if (tag.contains(SerializationConstants.CONNECTION, Tag.TAG_INT_ARRAY)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(tag, SerializationConstants.CONNECTION, Tag.TAG_INT_ARRAY)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/content/network/transmitter/LogisticalTransporterBase.java",
+    "old": "if (tag.contains(SerializationConstants.ITEMS, Tag.TAG_LIST)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(tag, SerializationConstants.ITEMS, Tag.TAG_LIST)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/content/network/transmitter/LogisticalTransporterBase.java",
+    "old": "ListTag tagList = tag.getList(SerializationConstants.ITEMS, Tag.TAG_COMPOUND);",
+    "new": "ListTag tagList = mekanism.api.LegacyNbtAccess.list(tag, SerializationConstants.ITEMS, Tag.TAG_COMPOUND);"
+  },
+  {
+    "file": "main/java/mekanism/common/content/network/transmitter/LogisticalTransporterBase.java",
+    "old": "if (nbtTags.contains(SerializationConstants.ITEMS, Tag.TAG_LIST)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(nbtTags, SerializationConstants.ITEMS, Tag.TAG_LIST)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/content/network/transmitter/LogisticalTransporterBase.java",
+    "old": "ListTag tagList = nbtTags.getList(SerializationConstants.ITEMS, Tag.TAG_COMPOUND);",
+    "new": "ListTag tagList = mekanism.api.LegacyNbtAccess.list(nbtTags, SerializationConstants.ITEMS, Tag.TAG_COMPOUND);"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/SidedBlockPos.java",
+    "old": "if (tag.contains(SerializationConstants.SIDE, Tag.TAG_INT)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(tag, SerializationConstants.SIDE, Tag.TAG_INT)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/SidedBlockPos.java",
+    "old": "if (tag.contains(SerializationConstants.POSITION, Tag.TAG_INT_ARRAY)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(tag, SerializationConstants.POSITION, Tag.TAG_INT_ARRAY)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/SidedBlockPos.java",
+    "old": "} else if (tag.contains(SerializationConstants.POSITION, Tag.TAG_LONG)) {",
+    "new": "} else if (mekanism.api.LegacyNbtAccess.contains(tag, SerializationConstants.POSITION, Tag.TAG_LONG)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/frequency/FrequencyManager.java",
+    "old": "ListTag list = nbtTags.getList(SerializationConstants.FREQUENCY_LIST, Tag.TAG_COMPOUND);",
+    "new": "ListTag list = mekanism.api.LegacyNbtAccess.list(nbtTags, SerializationConstants.FREQUENCY_LIST, Tag.TAG_COMPOUND);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/component/TileComponentEjector.java",
+    "old": "if (ejectorNBT.contains(SerializationConstants.INPUT_COLOR, Tag.TAG_INT_ARRAY)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(ejectorNBT, SerializationConstants.INPUT_COLOR, Tag.TAG_INT_ARRAY)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/component/TileComponentConfig.java",
+    "old": "if (configNBT.contains(configKey, Tag.TAG_INT_ARRAY)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(configNBT, configKey, Tag.TAG_INT_ARRAY)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/multiblock/IValveHandler.java",
+    "old": "if (updateTag.contains(SerializationConstants.VALVE, Tag.TAG_LIST)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(updateTag, SerializationConstants.VALVE, Tag.TAG_LIST)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/multiblock/IValveHandler.java",
+    "old": "ListTag valves = updateTag.getList(SerializationConstants.VALVE, Tag.TAG_COMPOUND);",
+    "new": "ListTag valves = mekanism.api.LegacyNbtAccess.list(updateTag, SerializationConstants.VALVE, Tag.TAG_COMPOUND);"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/multiblock/MultiblockManager.java",
+    "old": "if (nbt.contains(SerializationConstants.CACHE, Tag.TAG_LIST)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(nbt, SerializationConstants.CACHE, Tag.TAG_LIST)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/multiblock/MultiblockManager.java",
+    "old": "ListTag cachesNbt = nbt.getList(SerializationConstants.CACHE, Tag.TAG_COMPOUND);",
+    "new": "ListTag cachesNbt = mekanism.api.LegacyNbtAccess.list(nbt, SerializationConstants.CACHE, Tag.TAG_COMPOUND);"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/multiblock/MultiblockManager.java",
+    "old": "if (cacheTags.hasUUID(SerializationConstants.INVENTORY_ID)) {",
+    "new": "if (cacheTags.read(SerializationConstants.INVENTORY_ID, net.minecraft.core.UUIDUtil.CODEC).isPresent()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/multiblock/MultiblockManager.java",
+    "old": "UUID id = cacheTags.getUUID(SerializationConstants.INVENTORY_ID);",
+    "new": "UUID id = cacheTags.read(SerializationConstants.INVENTORY_ID, net.minecraft.core.UUIDUtil.CODEC).orElseThrow();"
+  },
+  {
+    "file": "main/java/mekanism/common/content/sps/SPSMultiblockData.java",
+    "old": "ListTag list = tags.getList(SerializationConstants.COILS, Tag.TAG_COMPOUND);",
+    "new": "ListTag list = mekanism.api.LegacyNbtAccess.list(tags, SerializationConstants.COILS, Tag.TAG_COMPOUND);"
+  },
+  {
+    "file": "main/java/mekanism/common/content/network/transmitter/PressurizedTube.java",
+    "old": "if (nbtTags.contains(SerializationConstants.BOXED_CHEMICAL, Tag.TAG_COMPOUND)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(nbtTags, SerializationConstants.BOXED_CHEMICAL, Tag.TAG_COMPOUND)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/content/network/transmitter/PressurizedTube.java",
+    "old": "if (tag.contains(SerializationConstants.CHEMICAL, Tag.TAG_STRING)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(tag, SerializationConstants.CHEMICAL, Tag.TAG_STRING)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/content/network/transmitter/DiversionTransporter.java",
+    "old": "if (tag.contains(SerializationConstants.MODE, Tag.TAG_INT_ARRAY)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(tag, SerializationConstants.MODE, Tag.TAG_INT_ARRAY)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/content/qio/QIOCraftingWindow.java",
+    "old": "if (world != null && !world.isClientSide) {",
+    "new": "if (world != null && !world.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/content/qio/QIOGlobalItemLookup.java",
+    "old": "boolean hasAliases = nbt.contains(SerializationConstants.ALIASES, Tag.TAG_COMPOUND);",
+    "new": "boolean hasAliases = mekanism.api.LegacyNbtAccess.contains(nbt, SerializationConstants.ALIASES, Tag.TAG_COMPOUND);"
+  },
+  {
+    "file": "main/java/mekanism/common/content/qio/QIOGlobalItemLookup.java",
+    "old": "if (nbt.contains(SerializationConstants.ITEMS, Tag.TAG_COMPOUND)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(nbt, SerializationConstants.ITEMS, Tag.TAG_COMPOUND)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/content/qio/QIOGlobalItemLookup.java",
+    "old": "UUID winningId = tag.getUUID(key);",
+    "new": "UUID winningId = tag.read(key, net.minecraft.core.UUIDUtil.CODEC).orElseThrow();"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityDigitalMiner.java",
+    "old": "setMinY(Math.max(newMinY, level.getMinBuildHeight()));",
+    "new": "setMinY(Math.max(newMinY, level.getMinY()));"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityDigitalMiner.java",
+    "old": "setMaxY(Math.min(newMaxY, level.getMaxBuildHeight() - 1));",
+    "new": "setMaxY(Math.min(newMaxY, level.getMaxY()));"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/factory/TileEntityFactory.java",
+    "old": "if (nbt.contains(SerializationConstants.PROGRESS, Tag.TAG_INT_ARRAY)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(nbt, SerializationConstants.PROGRESS, Tag.TAG_INT_ARRAY)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "if (nbt.contains(key, Tag.TAG_INT_ARRAY)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(nbt, key, Tag.TAG_INT_ARRAY)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "if (nbt.contains(key, Tag.TAG_BYTE)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(nbt, key, Tag.TAG_BYTE)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "if (nbt.contains(key, Tag.TAG_SHORT)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(nbt, key, Tag.TAG_SHORT)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "if (nbt.contains(key, Tag.TAG_INT)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(nbt, key, Tag.TAG_INT)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "if (nbt.contains(key, Tag.TAG_LONG)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(nbt, key, Tag.TAG_LONG)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "if (nbt.contains(key, Tag.TAG_FLOAT)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(nbt, key, Tag.TAG_FLOAT)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "if (nbt.contains(key, Tag.TAG_DOUBLE)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(nbt, key, Tag.TAG_DOUBLE)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "if (nbt.contains(key, Tag.TAG_BYTE_ARRAY)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(nbt, key, Tag.TAG_BYTE_ARRAY)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "if (nbt.contains(key, Tag.TAG_STRING)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(nbt, key, Tag.TAG_STRING)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "if (nbt.contains(key, Tag.TAG_LIST)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(nbt, key, Tag.TAG_LIST)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "setter.accept(nbt.getList(key, type));",
+    "new": "setter.accept(mekanism.api.LegacyNbtAccess.list(nbt, key, type));"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "if (nbt.contains(key, Tag.TAG_COMPOUND)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(nbt, key, Tag.TAG_COMPOUND)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "if (nbt.contains(key, Tag.TAG_LONG_ARRAY)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(nbt, key, Tag.TAG_LONG_ARRAY)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "if (nbt.hasUUID(key)) {",
+    "new": "if (nbt.read(key, net.minecraft.core.UUIDUtil.CODEC).isPresent()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "setter.accept(nbt.getUUID(key));",
+    "new": "setter.accept(nbt.read(key, net.minecraft.core.UUIDUtil.CODEC).orElseThrow());"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "} else if (nbt.contains(key, Tag.TAG_STRING)) {",
+    "new": "} else if (mekanism.api.LegacyNbtAccess.contains(nbt, key, Tag.TAG_STRING)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/util/RegistryUtils.java",
+    "old": "if (nbt != null && nbt.contains(SerializationConstants.ID, Tag.TAG_STRING)) {",
+    "new": "if (nbt != null && mekanism.api.LegacyNbtAccess.contains(nbt, SerializationConstants.ID, Tag.TAG_STRING)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/attachments/BlockData.java",
+    "old": "if (spawnData.contains(SerializationConstants.ENTITY, Tag.TAG_COMPOUND)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(spawnData, SerializationConstants.ENTITY, Tag.TAG_COMPOUND)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/attachments/containers/heat/ComponentBackedHeatCapacitor.java",
+    "old": "if (nbt.contains(SerializationConstants.HEAT_CAPACITY, Tag.TAG_DOUBLE)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(nbt, SerializationConstants.HEAT_CAPACITY, Tag.TAG_DOUBLE)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/attachments/containers/heat/ComponentBackedHeatCapacitor.java",
+    "old": "if (nbt.contains(SerializationConstants.STORED, Tag.TAG_DOUBLE)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(nbt, SerializationConstants.STORED, Tag.TAG_DOUBLE)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/entity/EntityRobit.java",
+    "old": "if (!level().isClientSide) {",
+    "new": "if (!level().isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemDictionary.java",
+    "old": "return InteractionResultHolder.sidedSuccess(stack, world.isClientSide);",
+    "new": "return InteractionResultHolder.sidedSuccess(stack, world.isClientSide());"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemConfigurationCard.java",
+    "old": "if (!world.isClientSide) {",
+    "new": "if (!world.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemConfigurationCard.java",
+    "old": "if (data == null || !data.contains(SerializationConstants.DATA_TYPE, Tag.TAG_STRING)) {",
+    "new": "if (data == null || !mekanism.api.LegacyNbtAccess.contains(data, SerializationConstants.DATA_TYPE, Tag.TAG_STRING)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemConfigurationCard.java",
+    "old": "if (data == null || !data.contains(SerializationConstants.DATA_NAME, Tag.TAG_STRING)) {",
+    "new": "if (data == null || !mekanism.api.LegacyNbtAccess.contains(data, SerializationConstants.DATA_NAME, Tag.TAG_STRING)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemConfigurationCard.java",
+    "old": "return data != null && data.contains(SerializationConstants.DATA_NAME, Tag.TAG_STRING);",
+    "new": "return data != null && mekanism.api.LegacyNbtAccess.contains(data, SerializationConstants.DATA_NAME, Tag.TAG_STRING);"
+  },
+  {
+    "file": "main/java/mekanism/common/block/BlockMekanism.java",
+    "old": "if (!world.isClientSide) {",
+    "new": "if (!world.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/block/prefab/BlockTile.java",
+    "old": "} else if (world.isClientSide) {",
+    "new": "} else if (world.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/radiation/Meltdown.java",
+    "old": "tag.getUUID(SerializationConstants.INVENTORY_ID),",
+    "new": "tag.read(SerializationConstants.INVENTORY_ID, net.minecraft.core.UUIDUtil.CODEC).orElseThrow(),"
+  },
+  {
+    "file": "main/java/mekanism/common/item/block/machine/ItemBlockFluidTank.java",
+    "old": "return InteractionResult.sidedSuccess(level.isClientSide);",
+    "new": "return InteractionResult.sidedSuccess(level.isClientSide());"
+  },
+  {
+    "file": "main/java/mekanism/common/item/block/machine/ItemBlockFluidTank.java",
+    "old": "fluidState.getType(), pos, world.dimension().location(), fluid);",
+    "new": "fluidState.getType(), pos, world.dimension().identifier(), fluid);"
+  },
+  {
+    "file": "main/java/mekanism/common/item/block/machine/ItemBlockFluidTank.java",
+    "old": "if (!level.isClientSide) {",
+    "new": "if (!level.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/TileEntityFluidTank.java",
+    "old": "if (tag.contains(SerializationConstants.FLUID, Tag.TAG_COMPOUND)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(tag, SerializationConstants.FLUID, Tag.TAG_COMPOUND)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/inventory/personalstorage/PersonalStorageData.java",
+    "old": "ListTag entries = nbt.getList(SerializationConstants.DATA, Tag.TAG_COMPOUND);",
+    "new": "ListTag entries = mekanism.api.LegacyNbtAccess.list(nbt, SerializationConstants.DATA, Tag.TAG_COMPOUND);"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/inventory/personalstorage/PersonalStorageData.java",
+    "old": "inventoriesById.put(entry.getUUID(SerializationConstants.PERSONAL_STORAGE_ID), inv);",
+    "new": "inventoriesById.put(entry.read(SerializationConstants.PERSONAL_STORAGE_ID, net.minecraft.core.UUIDUtil.CODEC).orElseThrow(), inv);"
+  },
+  {
+    "file": "main/java/mekanism/common/block/BlockBounding.java",
+    "old": "if (!world.isClientSide) {",
+    "new": "if (!world.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/TileEntityLogisticalSorter.java",
+    "old": "if (nbt.contains(SerializationConstants.ROUND_ROBIN_TARGET, Tag.TAG_COMPOUND)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(nbt, SerializationConstants.ROUND_ROBIN_TARGET, Tag.TAG_COMPOUND)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/factory/TileEntityItemStackChemicalToItemStackFactory.java",
+    "old": "if (nbt.contains(SerializationConstants.USED_SO_FAR, Tag.TAG_LONG_ARRAY)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(nbt, SerializationConstants.USED_SO_FAR, Tag.TAG_LONG_ARRAY)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/qio/TileEntityQIOExporter.java",
+    "old": "if (nbt.contains(SerializationConstants.ROUND_ROBIN_TARGET, Tag.TAG_COMPOUND)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(nbt, SerializationConstants.ROUND_ROBIN_TARGET, Tag.TAG_COMPOUND)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/inventory/container/slot/VirtualCraftingOutputSlot.java",
+    "old": "if (player.level().isClientSide || !(player instanceof ServerPlayer serverPlayer)) {",
+    "new": "if (player.level().isClientSide() || !(player instanceof ServerPlayer serverPlayer)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/integration/lookingat/jade/JadeTooltipRenderer.java",
+    "old": "if (data.contains(SerializationConstants.MEK_DATA, Tag.TAG_LIST)) {",
+    "new": "if (mekanism.api.LegacyNbtAccess.contains(data, SerializationConstants.MEK_DATA, Tag.TAG_LIST)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/integration/lookingat/jade/JadeTooltipRenderer.java",
+    "old": "ListTag list = data.getList(SerializationConstants.MEK_DATA, Tag.TAG_COMPOUND);",
+    "new": "ListTag list = mekanism.api.LegacyNbtAccess.list(data, SerializationConstants.MEK_DATA, Tag.TAG_COMPOUND);"
+  },
+  {
+    "file": "main/java/mekanism/client/gui/machine/GuiDigitalMinerConfig.java",
+    "old": "maxHeightLength = Math.max(Integer.toString(level.getMinY()).length(), Integer.toString(level.getMaxBuildHeight() - 1).length());",
+    "new": "maxHeightLength = Math.max(Integer.toString(level.getMinY()).length(), Integer.toString(level.getMaxY()).length());"
+  },
+  {
+    "file": "fabric/java/mekanism/fabric/datamaps/DataMapLoader.java",
+    "old": "for (Tag element : root.getList(typeId, Tag.TAG_COMPOUND)) {",
+    "new": "for (Tag element : mekanism.api.LegacyNbtAccess.list(root, typeId, Tag.TAG_COMPOUND)) {"
+  },
+  {
+    "file": "fabric/java/mekanism/fabric/client/SmokeWorldDriver.java",
+    "old": "ServerLevel level = player.serverLevel();",
+    "new": "ServerLevel level = player.level();"
+  },
+  {
+    "file": "fabric/java/mekanism/fabric/client/ScreenshotDriver.java",
+    "old": "ServerLevel level = player.serverLevel();",
+    "new": "ServerLevel level = player.level();"
+  },
+  {
+    "file": "fabric/java/mekanism/fabric/mixin/MappedRegistryAliasMixin.java",
+    "old": "Identifier alias = RegistryAliases.resolve(key(), key.location());",
+    "new": "Identifier alias = RegistryAliases.resolve(key(), key.identifier());"
+  },
+  {
+    "file": "fabric/java/mekanism/neoshim/neoforge/common/world/chunk/ForcedChunkStore.java",
+    "old": "for (Tag element : tag.getList(controllerId, Tag.TAG_COMPOUND)) {",
+    "new": "for (Tag element : mekanism.api.LegacyNbtAccess.list(tag, controllerId, Tag.TAG_COMPOUND)) {"
+  }
+]
+legacy_changed = 0
+for fix in LEGACY_FIXES:
+    path = SRC / fix["file"]
+    lines = path.read_bytes().decode("utf-8").splitlines(keepends=True)
+    for idx, line in enumerate(lines):
+        if line.strip() == fix["old"]:
+            lines[idx] = line.replace(fix["old"], fix["new"], 1)
+            legacy_changed += 1
+    path.write_bytes("".join(lines).encode("utf-8"))
+print(f"Fourth API migration: {legacy_changed} compiler-confirmed lines changed")
+helper = SRC / "api/java/mekanism/api/LegacyNbtAccess.java"
+helper.write_text("package mekanism.api;\n\nimport net.minecraft.nbt.CompoundTag;\nimport net.minecraft.nbt.ListTag;\nimport net.minecraft.nbt.Tag;\n\n/** Compatibility for the legacy typed NBT reads. */\npublic final class LegacyNbtAccess {\n    private LegacyNbtAccess() {}\n    public static boolean contains(CompoundTag tag, String key, int type) {\n        Tag value = tag.get(key);\n        if (value == null) return false;\n        int id = value.getId();\n        return type == 99 ? id >= 1 && id <= 6 : id == type;\n    }\n    public static ListTag list(CompoundTag tag, String key, int type) {\n        ListTag list = tag.getListOrEmpty(key);\n        for (Tag element : list) {\n            if (element.getId() != type) return new ListTag();\n        }\n        return list;\n    }\n}\n", encoding="utf-8")
