@@ -2130,3 +2130,330 @@ for path in sorted(SRC.rglob("*.java")):
         path.write_bytes(migrated.encode("utf-8"))
         interaction_changed += 1
 print(f"Interaction migration: {interaction_changed} files changed")
+
+# Sixth pass: exact, compiler-confirmed call-site migrations from build 9.
+MESSAGE_AND_POS_FIXES = [
+  {
+    "file": "main/java/mekanism/common/content/gear/mekatool/ModuleVeinMiningUnit.java",
+    "old": "player.sendSystemMessage(MekanismUtils.logFormat(MekanismLang.MODULE_MODE_CHANGE.translate(MekanismLang.MODULE_EXTENDED_MODE, EnumColor.INDIGO, !extended)));",
+    "new": "mekanism.api.LegacyNbtAccess.sendPlayerMessage(player, MekanismUtils.logFormat(MekanismLang.MODULE_MODE_CHANGE.translate(MekanismLang.MODULE_EXTENDED_MODE, EnumColor.INDIGO, !extended)));"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/SidedBlockPos.java",
+    "old": "pos = NbtUtils.readBlockPos(tag, SerializationConstants.POSITION).map(BlockPos::asLong).orElse(Long.MAX_VALUE);",
+    "new": "pos = mekanism.api.LegacyNbtAccess.readBlockPos(tag, SerializationConstants.POSITION).map(BlockPos::asLong).orElse(Long.MAX_VALUE);"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/multiblock/IValveHandler.java",
+    "old": "valveNBT.put(SerializationConstants.POSITION, NbtUtils.writeBlockPos(valveData.location));",
+    "new": "valveNBT.put(SerializationConstants.POSITION, mekanism.api.LegacyNbtAccess.writeBlockPos(valveData.location));"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/multiblock/MultiblockData.java",
+    "old": "Optional<BlockPos> minPos = NbtUtils.readBlockPos(tag, SerializationConstants.MIN);",
+    "new": "Optional<BlockPos> minPos = mekanism.api.LegacyNbtAccess.readBlockPos(tag, SerializationConstants.MIN);"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/multiblock/MultiblockData.java",
+    "old": "Optional<BlockPos> maxPos = NbtUtils.readBlockPos(tag, SerializationConstants.MAX);",
+    "new": "Optional<BlockPos> maxPos = mekanism.api.LegacyNbtAccess.readBlockPos(tag, SerializationConstants.MAX);"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/multiblock/MultiblockData.java",
+    "old": "tag.put(SerializationConstants.RENDER_LOCATION, NbtUtils.writeBlockPos(renderLocation));",
+    "new": "tag.put(SerializationConstants.RENDER_LOCATION, mekanism.api.LegacyNbtAccess.writeBlockPos(renderLocation));"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/multiblock/MultiblockData.java",
+    "old": "tag.put(SerializationConstants.MIN, NbtUtils.writeBlockPos(bounds.getMinPos()));",
+    "new": "tag.put(SerializationConstants.MIN, mekanism.api.LegacyNbtAccess.writeBlockPos(bounds.getMinPos()));"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/multiblock/MultiblockData.java",
+    "old": "tag.put(SerializationConstants.MAX, NbtUtils.writeBlockPos(bounds.getMaxPos()));",
+    "new": "tag.put(SerializationConstants.MAX, mekanism.api.LegacyNbtAccess.writeBlockPos(bounds.getMaxPos()));"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/prefab/TileEntityMultiblock.java",
+    "old": "player.sendSystemMessage(result.getResultText());",
+    "new": "mekanism.api.LegacyNbtAccess.sendPlayerMessage(player, result.getResultText());"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/prefab/TileEntityStructuralMultiblock.java",
+    "old": "player.sendSystemMessage(result.getResultText());",
+    "new": "mekanism.api.LegacyNbtAccess.sendPlayerMessage(player, result.getResultText());"
+  },
+  {
+    "file": "main/java/mekanism/common/content/sps/SPSMultiblockData.java",
+    "old": "tag.put(SerializationConstants.POSITION, NbtUtils.writeBlockPos(data.coilPos));",
+    "new": "tag.put(SerializationConstants.POSITION, mekanism.api.LegacyNbtAccess.writeBlockPos(data.coilPos));"
+  },
+  {
+    "file": "main/java/mekanism/common/content/sps/SPSMultiblockData.java",
+    "old": "Optional<BlockPos> pos = NbtUtils.readBlockPos(tag, SerializationConstants.POSITION);",
+    "new": "Optional<BlockPos> pos = mekanism.api.LegacyNbtAccess.readBlockPos(tag, SerializationConstants.POSITION);"
+  },
+  {
+    "file": "main/java/mekanism/common/content/boiler/BoilerMultiblockData.java",
+    "old": "tag.put(SerializationConstants.RENDER_Y, NbtUtils.writeBlockPos(upperRenderLocation));",
+    "new": "tag.put(SerializationConstants.RENDER_Y, mekanism.api.LegacyNbtAccess.writeBlockPos(upperRenderLocation));"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "NbtUtils.readBlockPos(nbt, key).ifPresent(setter);",
+    "new": "mekanism.api.LegacyNbtAccess.readBlockPos(nbt, key).ifPresent(setter);"
+  },
+  {
+    "file": "main/java/mekanism/common/command/ChunkCommand.java",
+    "old": "player.sendSystemMessage(message);",
+    "new": "mekanism.api.LegacyNbtAccess.sendPlayerMessage(player, message);"
+  },
+  {
+    "file": "main/java/mekanism/common/base/MekFakePlayer.java",
+    "old": "if (actual != null && actual.serverLevel() == world) {",
+    "new": "if (actual != null && actual.level() == world) {"
+  },
+  {
+    "file": "main/java/mekanism/common/base/holiday/Holiday.java",
+    "old": "player.sendSystemMessage(MekanismLang.HOLIDAY_BORDER.translate(message.themedLines(), EnumColor.DARK_BLUE,",
+    "new": "mekanism.api.LegacyNbtAccess.sendPlayerMessage(player, MekanismLang.HOLIDAY_BORDER.translate(message.themedLines(), EnumColor.DARK_BLUE,"
+  },
+  {
+    "file": "main/java/mekanism/common/base/holiday/Holiday.java",
+    "old": "player.sendSystemMessage(line);",
+    "new": "mekanism.api.LegacyNbtAccess.sendPlayerMessage(player, line);"
+  },
+  {
+    "file": "main/java/mekanism/common/base/holiday/Holiday.java",
+    "old": "player.sendSystemMessage(MekanismLang.HOLIDAY_BORDER.translate(message.themedLines(), EnumColor.DARK_BLUE, \"[=======]\"));",
+    "new": "mekanism.api.LegacyNbtAccess.sendPlayerMessage(player, MekanismLang.HOLIDAY_BORDER.translate(message.themedLines(), EnumColor.DARK_BLUE, \"[=======]\"));"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemDictionary.java",
+    "old": "player.sendSystemMessage(MekanismUtils.logFormat(MekanismLang.DICTIONARY_NO_KEY));",
+    "new": "mekanism.api.LegacyNbtAccess.sendPlayerMessage(player, MekanismUtils.logFormat(MekanismLang.DICTIONARY_NO_KEY));"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemDictionary.java",
+    "old": "player.sendSystemMessage(MekanismUtils.logFormat(tagsFoundEntry));",
+    "new": "mekanism.api.LegacyNbtAccess.sendPlayerMessage(player, MekanismUtils.logFormat(tagsFoundEntry));"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemDictionary.java",
+    "old": "player.sendSystemMessage(MekanismLang.DICTIONARY_KEY.translateColored(EnumColor.DARK_GREEN, tag));",
+    "new": "mekanism.api.LegacyNbtAccess.sendPlayerMessage(player, MekanismLang.DICTIONARY_KEY.translateColored(EnumColor.DARK_GREEN, tag));"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemDosimeter.java",
+    "old": "player.sendSystemMessage(doseLangEntry.translateColored(EnumColor.GRAY, severityColor, UnitDisplayUtils.getDisplayShort(radiation, RadiationUnit.SV, 3)));",
+    "new": "mekanism.api.LegacyNbtAccess.sendPlayerMessage(player, doseLangEntry.translateColored(EnumColor.GRAY, severityColor, UnitDisplayUtils.getDisplayShort(radiation, RadiationUnit.SV, 3)));"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemDosimeter.java",
+    "old": "player.sendSystemMessage(MekanismLang.RADIATION_DECAY_TIME.translateColored(EnumColor.GRAY, severityColor,",
+    "new": "mekanism.api.LegacyNbtAccess.sendPlayerMessage(player, MekanismLang.RADIATION_DECAY_TIME.translateColored(EnumColor.GRAY, severityColor,"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/radiation/Meltdown.java",
+    "old": "Optional<BlockPos> minPos = NbtUtils.readBlockPos(tag, SerializationConstants.MIN);",
+    "new": "Optional<BlockPos> minPos = mekanism.api.LegacyNbtAccess.readBlockPos(tag, SerializationConstants.MIN);"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/radiation/Meltdown.java",
+    "old": "Optional<BlockPos> maxPos = NbtUtils.readBlockPos(tag, SerializationConstants.MAX);",
+    "new": "Optional<BlockPos> maxPos = mekanism.api.LegacyNbtAccess.readBlockPos(tag, SerializationConstants.MAX);"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/radiation/Meltdown.java",
+    "old": "tag.put(SerializationConstants.MIN, NbtUtils.writeBlockPos(minPos));",
+    "new": "tag.put(SerializationConstants.MIN, mekanism.api.LegacyNbtAccess.writeBlockPos(minPos));"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/radiation/Meltdown.java",
+    "old": "tag.put(SerializationConstants.MAX, NbtUtils.writeBlockPos(maxPos));",
+    "new": "tag.put(SerializationConstants.MAX, mekanism.api.LegacyNbtAccess.writeBlockPos(maxPos));"
+  },
+  {
+    "file": "main/java/mekanism/common/block/BlockRadioactiveWasteBarrel.java",
+    "old": "player.sendSystemMessage(text);",
+    "new": "mekanism.api.LegacyNbtAccess.sendPlayerMessage(player, text);"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemGeigerCounter.java",
+    "old": "player.sendSystemMessage(MekanismLang.RADIATION_EXPOSURE.translateColored(EnumColor.GRAY, severityColor,",
+    "new": "mekanism.api.LegacyNbtAccess.sendPlayerMessage(player, MekanismLang.RADIATION_EXPOSURE.translateColored(EnumColor.GRAY, severityColor,"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemGeigerCounter.java",
+    "old": "player.sendSystemMessage(MekanismLang.RADIATION_DECAY_TIME.translateColored(EnumColor.GRAY,",
+    "new": "mekanism.api.LegacyNbtAccess.sendPlayerMessage(player, MekanismLang.RADIATION_DECAY_TIME.translateColored(EnumColor.GRAY,"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemSeismicReader.java",
+    "old": "player.sendSystemMessage(MekanismUtils.logFormat(EnumColor.RED, MekanismLang.NO_VIBRATIONS));",
+    "new": "mekanism.api.LegacyNbtAccess.sendPlayerMessage(player, MekanismUtils.logFormat(EnumColor.RED, MekanismLang.NO_VIBRATIONS));"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemSeismicReader.java",
+    "old": "player.sendSystemMessage(MekanismUtils.logFormat(EnumColor.RED, MekanismLang.NEEDS_ENERGY));",
+    "new": "mekanism.api.LegacyNbtAccess.sendPlayerMessage(player, MekanismUtils.logFormat(EnumColor.RED, MekanismLang.NEEDS_ENERGY));"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemNetworkReader.java",
+    "old": "player.sendSystemMessage(MekanismLang.NETWORK_READER_BORDER.translateColored(EnumColor.GRAY, \"-------------\", EnumColor.DARK_BLUE,",
+    "new": "mekanism.api.LegacyNbtAccess.sendPlayerMessage(player, MekanismLang.NETWORK_READER_BORDER.translateColored(EnumColor.GRAY, \"-------------\", EnumColor.DARK_BLUE,"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemNetworkReader.java",
+    "old": "player.sendSystemMessage(TextComponentUtil.build(EnumColor.DARK_GRAY, component));",
+    "new": "mekanism.api.LegacyNbtAccess.sendPlayerMessage(player, TextComponentUtil.build(EnumColor.DARK_GRAY, component));"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemNetworkReader.java",
+    "old": "player.sendSystemMessage(MekanismLang.NETWORK_READER_TRANSMITTERS.translateColored(EnumColor.GRAY, EnumColor.DARK_GRAY, transmitterNetwork.transmittersSize()));",
+    "new": "mekanism.api.LegacyNbtAccess.sendPlayerMessage(player, MekanismLang.NETWORK_READER_TRANSMITTERS.translateColored(EnumColor.GRAY, EnumColor.DARK_GRAY, transmitterNetwork.transmittersSize()));"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemNetworkReader.java",
+    "old": "player.sendSystemMessage(MekanismLang.NETWORK_READER_ACCEPTORS.translateColored(EnumColor.GRAY, EnumColor.DARK_GRAY, transmitterNetwork.getAcceptorCount()));",
+    "new": "mekanism.api.LegacyNbtAccess.sendPlayerMessage(player, MekanismLang.NETWORK_READER_ACCEPTORS.translateColored(EnumColor.GRAY, EnumColor.DARK_GRAY, transmitterNetwork.getAcceptorCount()));"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemNetworkReader.java",
+    "old": "player.sendSystemMessage(MekanismLang.NO_NETWORK.translate());",
+    "new": "mekanism.api.LegacyNbtAccess.sendPlayerMessage(player, MekanismLang.NO_NETWORK.translate());"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemNetworkReader.java",
+    "old": "player.sendSystemMessage(MekanismLang.NETWORK_READER_CONNECTED_SIDES.translateColored(EnumColor.GRAY, EnumColor.DARK_GRAY,",
+    "new": "mekanism.api.LegacyNbtAccess.sendPlayerMessage(player, MekanismLang.NETWORK_READER_CONNECTED_SIDES.translateColored(EnumColor.GRAY, EnumColor.DARK_GRAY,"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemNetworkReader.java",
+    "old": "player.sendSystemMessage(MekanismLang.NETWORK_READER_TEMPERATURE.translateColored(EnumColor.GRAY, EnumColor.DARK_GRAY, temp));",
+    "new": "mekanism.api.LegacyNbtAccess.sendPlayerMessage(player, MekanismLang.NETWORK_READER_TEMPERATURE.translateColored(EnumColor.GRAY, EnumColor.DARK_GRAY, temp));"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemNetworkReader.java",
+    "old": "player.sendSystemMessage(langEntry.translateColored(EnumColor.GRAY, EnumColor.DARK_GRAY, toSend));",
+    "new": "mekanism.api.LegacyNbtAccess.sendPlayerMessage(player, langEntry.translateColored(EnumColor.GRAY, EnumColor.DARK_GRAY, toSend));"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/radiation/RadiationSource.java",
+    "old": "tag.put(SerializationConstants.POS, NbtUtils.writeBlockPos(pos));",
+    "new": "tag.put(SerializationConstants.POS, mekanism.api.LegacyNbtAccess.writeBlockPos(pos));"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/radiation/RadiationSource.java",
+    "old": "Optional<BlockPos> blockPos = NbtUtils.readBlockPos(nbt, SerializationConstants.POS);",
+    "new": "Optional<BlockPos> blockPos = mekanism.api.LegacyNbtAccess.readBlockPos(nbt, SerializationConstants.POS);"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/security/SecurityUtils.java",
+    "old": "player.sendSystemMessage(MekanismUtils.logFormat(EnumColor.RED, MekanismLang.NO_ACCESS));",
+    "new": "mekanism.api.LegacyNbtAccess.sendPlayerMessage(player, MekanismUtils.logFormat(EnumColor.RED, MekanismLang.NO_ACCESS));"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/security/ItemSecurityUtils.java",
+    "old": "player.sendSystemMessage(MekanismUtils.logFormat(MekanismLang.NOW_OWN));",
+    "new": "mekanism.api.LegacyNbtAccess.sendPlayerMessage(player, MekanismUtils.logFormat(MekanismLang.NOW_OWN));"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/TileEntityBoundingBlock.java",
+    "old": "nbtTags.put(SerializationConstants.MAIN, NbtUtils.writeBlockPos(mainPos));",
+    "new": "nbtTags.put(SerializationConstants.MAIN, mekanism.api.LegacyNbtAccess.writeBlockPos(mainPos));"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/TileEntityBoundingBlock.java",
+    "old": "updateTag.put(SerializationConstants.MAIN, NbtUtils.writeBlockPos(mainPos));",
+    "new": "updateTag.put(SerializationConstants.MAIN, mekanism.api.LegacyNbtAccess.writeBlockPos(mainPos));"
+  },
+  {
+    "file": "main/java/mekanism/client/gui/VirtualSlotContainerScreen.java",
+    "old": "if (hasShiftDown()) {",
+    "new": "if (net.minecraft.client.Minecraft.getInstance().hasShiftDown()) {"
+  },
+  {
+    "file": "main/java/mekanism/client/gui/GuiFilterHolder.java",
+    "old": "GuiInteraction interaction = hasShiftDown() ? GuiInteraction.MOVE_FILTER_TO_TOP : GuiInteraction.MOVE_FILTER_UP;",
+    "new": "GuiInteraction interaction = net.minecraft.client.Minecraft.getInstance().hasShiftDown() ? GuiInteraction.MOVE_FILTER_TO_TOP : GuiInteraction.MOVE_FILTER_UP;"
+  },
+  {
+    "file": "main/java/mekanism/client/gui/GuiFilterHolder.java",
+    "old": "GuiInteraction interaction = hasShiftDown() ? GuiInteraction.MOVE_FILTER_TO_BOTTOM : GuiInteraction.MOVE_FILTER_DOWN;",
+    "new": "GuiInteraction interaction = net.minecraft.client.Minecraft.getInstance().hasShiftDown() ? GuiInteraction.MOVE_FILTER_TO_BOTTOM : GuiInteraction.MOVE_FILTER_DOWN;"
+  },
+  {
+    "file": "main/java/mekanism/client/gui/machine/GuiDigitalMinerConfig.java",
+    "old": "if (hasShiftDown()) {",
+    "new": "if (net.minecraft.client.Minecraft.getInstance().hasShiftDown()) {"
+  },
+  {
+    "file": "main/java/mekanism/client/gui/GuiModificationStation.java",
+    "old": "return PacketUtils.sendToServer(new PacketRemoveModule(gui.tile.getBlockPos(), gui.selectedModule.getDataHolder(), hasShiftDown()));",
+    "new": "return PacketUtils.sendToServer(new PacketRemoveModule(gui.tile.getBlockPos(), gui.selectedModule.getDataHolder(), net.minecraft.client.Minecraft.getInstance().hasShiftDown()));"
+  },
+  {
+    "file": "main/java/mekanism/client/gui/qio/GuiQIORedstoneAdapter.java",
+    "old": "if (stack.isEmpty() == hasShiftDown()) {",
+    "new": "if (stack.isEmpty() == net.minecraft.client.Minecraft.getInstance().hasShiftDown()) {"
+  },
+  {
+    "file": "main/java/mekanism/client/gui/qio/GuiQIORedstoneAdapter.java",
+    "old": "}, 1.0F, () -> hasShiftDown() ? MekanismSounds.BEEP_OFF.get() : MekanismSounds.BEEP_ON.get()).setGhostHandler((IGhostItemConsumer) ingredient -> {",
+    "new": "}, 1.0F, () -> net.minecraft.client.Minecraft.getInstance().hasShiftDown() ? MekanismSounds.BEEP_OFF.get() : MekanismSounds.BEEP_ON.get()).setGhostHandler((IGhostItemConsumer) ingredient -> {"
+  },
+  {
+    "file": "main/java/mekanism/client/gui/qio/GuiQIOFilterHandler.java",
+    "old": "GuiInteraction interaction = hasShiftDown() ? GuiInteraction.MOVE_FILTER_TO_TOP : GuiInteraction.MOVE_FILTER_UP;",
+    "new": "GuiInteraction interaction = net.minecraft.client.Minecraft.getInstance().hasShiftDown() ? GuiInteraction.MOVE_FILTER_TO_TOP : GuiInteraction.MOVE_FILTER_UP;"
+  },
+  {
+    "file": "main/java/mekanism/client/gui/qio/GuiQIOFilterHandler.java",
+    "old": "GuiInteraction interaction = hasShiftDown() ? GuiInteraction.MOVE_FILTER_TO_BOTTOM : GuiInteraction.MOVE_FILTER_DOWN;",
+    "new": "GuiInteraction interaction = net.minecraft.client.Minecraft.getInstance().hasShiftDown() ? GuiInteraction.MOVE_FILTER_TO_BOTTOM : GuiInteraction.MOVE_FILTER_DOWN;"
+  },
+  {
+    "file": "main/java/mekanism/client/gui/qio/GuiQIOItemViewer.java",
+    "old": "menu.pauseSorting(hasShiftDown());",
+    "new": "menu.pauseSorting(net.minecraft.client.Minecraft.getInstance().hasShiftDown());"
+  },
+  {
+    "file": "main/java/mekanism/client/gui/item/GuiDictionary.java",
+    "old": "if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && hasShiftDown() && !target.hasTarget()) {",
+    "new": "if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && net.minecraft.client.Minecraft.getInstance().hasShiftDown() && !target.hasTarget()) {"
+  },
+  {
+    "file": "main/java/mekanism/client/gui/GuiLogisticalSorter.java",
+    "old": "return PacketUtils.sendToServer(new PacketGuiInteract(GuiInteraction.CHANGE_COLOR, tile, hasShiftDown() ? -1 : TransporterUtils.getColorIndex(TransporterUtils.increment(tile.color))));",
+    "new": "return PacketUtils.sendToServer(new PacketGuiInteract(GuiInteraction.CHANGE_COLOR, tile, net.minecraft.client.Minecraft.getInstance().hasShiftDown() ? -1 : TransporterUtils.getColorIndex(TransporterUtils.increment(tile.color))));"
+  }
+]
+message_pos_changed = 0
+for fix in MESSAGE_AND_POS_FIXES:
+    path = SRC / fix["file"]
+    lines = path.read_bytes().decode("utf-8").splitlines(keepends=True)
+    for idx, line in enumerate(lines):
+        if line.strip() == fix["old"]:
+            lines[idx] = line.replace(fix["old"], fix["new"], 1)
+            message_pos_changed += 1
+    path.write_bytes("".join(lines).encode("utf-8"))
+print(f"Message and position migration: {message_pos_changed} lines changed")
+helper_data = helper.read_text(encoding="utf-8")
+helper_data = helper_data.rstrip()[:-1] + """
+    public static void sendPlayerMessage(net.minecraft.world.entity.player.Player player, net.minecraft.network.chat.Component message) {
+        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+            serverPlayer.sendSystemMessage(message);
+        } else {
+            player.displayClientMessage(message, false);
+        }
+    }
+    public static java.util.Optional<net.minecraft.core.BlockPos> readBlockPos(CompoundTag tag, String key) {
+        return tag.read(key, net.minecraft.core.BlockPos.CODEC);
+    }
+    public static Tag writeBlockPos(net.minecraft.core.BlockPos pos) {
+        return net.minecraft.core.BlockPos.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, pos).getOrThrow();
+    }
+}
+"""
+helper.write_text(helper_data, encoding="utf-8")
