@@ -3494,3 +3494,79 @@ for path in sorted(SRC.rglob("*.java")):
         migrated = migrated.replace("import net.minecraft.client.renderer.rendertype.RenderType;", "import net.minecraft.client.renderer.rendertype.RenderType;\nimport net.minecraft.client.renderer.rendertype.RenderTypes;")
     path.write_text(migrated, encoding="utf-8")
 print("Batch 23 complete: compiler-targeted registry, NBT, ingredients, identity and camera calls")
+
+
+# Batch 24: persistent Mekanism data uses the 1.21.11 codec-based API.
+# Existing subclasses retain the old NBT payload and registry-aware serialization.
+saved_data = SRC / "main/java/mekanism/common/lib/MekanismSavedData.java"
+saved_data.write_text("""package mekanism.common.lib;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.Supplier;
+import mekanism.common.Mekanism;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
+import mekanism.neoshim.neoforge.server.ServerLifecycleHooks;
+import org.jetbrains.annotations.NotNull;
+
+public abstract class MekanismSavedData extends SavedData {
+
+    private static MinecraftServer cachedServer;
+    private static final Map<String, SavedDataType<?>> TYPES = new HashMap<>();
+
+    public abstract void load(@NotNull CompoundTag nbt, @NotNull HolderLookup.Provider provider);
+    public abstract CompoundTag save(@NotNull CompoundTag nbt, @NotNull HolderLookup.Provider provider);
+
+    @SuppressWarnings("unchecked")
+    public static <DATA extends MekanismSavedData> DATA createSavedData(Supplier<DATA> createFunction, String name) {
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        if (server == null) {
+            throw new IllegalStateException("Current server is null");
+        }
+        if (cachedServer != server) {
+            TYPES.clear();
+            cachedServer = server;
+        }
+        String id = Mekanism.MODID + "_" + name;
+        SavedDataType<DATA> type = (SavedDataType<DATA>) TYPES.get(id);
+        if (type == null) {
+            HolderLookup.Provider provider = server.registryAccess();
+            type = new SavedDataType<>(id, createFunction, CompoundTag.CODEC.xmap(tag -> {
+                DATA handler = createFunction.get();
+                handler.load(tag, provider);
+                return handler;
+            }, handler -> handler.save(new CompoundTag(), provider)), null);
+            TYPES.put(id, type);
+        }
+        return server.overworld().getDataStorage().computeIfAbsent(type);
+    }
+
+    public static void clearSavedDataTypes(MinecraftServer server) {
+        if (cachedServer == server) {
+            TYPES.clear();
+            cachedServer = null;
+        }
+    }
+}
+""", encoding="utf-8")
+
+# Adapt profile cache accessor used by the NeoForge compatibility layer.
+migrate_file("fabric/java/mekanism/neoshim/neoforge/common/UsernameCache.java", [
+    ("server.getProfileCache().get(uuid).map(com.mojang.authlib.GameProfile::getName)", "server.services().nameToIdCache().get(uuid).map(net.minecraft.server.players.NameAndId::name)"),
+])
+
+# Remove legacy registry and key API references in the recipe and resource code.
+# The new methods are used only on explicit registry or resource key expressions.
+for path in sorted(SRC.rglob("*.java")):
+    data = path.read_text(encoding="utf-8")
+    migrated = data.replace("ResourceKey::location", "ResourceKey::identifier")
+    migrated = migrated.replace("Mekanism.gameProfile.getId()", "Mekanism.gameProfile.id()")
+    migrated = migrated.replace("Mekanism.gameProfile.getName()", "Mekanism.gameProfile.name()")
+    migrated = migrated.replace(".getGameProfile().getName()", ".getGameProfile().name()")
+    if migrated != data:
+        path.write_text(migrated, encoding="utf-8")
+print("Batch 24: codec-backed saved data and identity API migration complete")
