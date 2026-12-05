@@ -3178,3 +3178,52 @@ migrate_file("main/java/mekanism/common/content/gear/MekaSuitDispenseBehavior.ja
     ("ArmorItem.dispenseArmor(source, stack)", "EquipmentDispenseItemBehavior.dispenseEquipment(source, stack)"),
 ])
 print("Batch 21: component-backed armor material and equipment migration complete")
+
+
+# Batch 22: server profile identity migration, including offline cached users.
+migrate_file("main/java/mekanism/common/tile/TileEntitySecurityDesk.java", [
+    ("import com.mojang.authlib.GameProfile;\n", "import net.minecraft.server.players.NameAndId;\n"),
+    ("import net.minecraft.server.players.GameProfileCache;", "import net.minecraft.server.players.UserNameToIdResolver;"),
+    ("GameProfileCache profileCache = server.getProfileCache();", "UserNameToIdResolver profileCache = server.services().nameToIdCache();"),
+    ("Optional<GameProfile> gameProfile", "Optional<NameAndId> gameProfile"),
+    ("GameProfile profile = gameProfile.get();", "NameAndId profile = gameProfile.get();"),
+    ("frequency.addTrusted(profile.getId(), profile.getName());", "frequency.addTrusted(profile.id(), profile.name());"),
+])
+migrate_file("main/java/mekanism/common/util/MekanismUtils.java", [
+    ("Optional<GameProfile> gp = ServerLifecycleHooks.getCurrentServer().getProfileCache().get(uuid);", "Optional<net.minecraft.server.players.NameAndId> gp = ServerLifecycleHooks.getCurrentServer().services().nameToIdCache().get(uuid);"),
+    ("ret = gp.get().getName();", "ret = gp.get().name();"),
+])
+
+# Vanilla ingredient construction now uses item holders and HolderSets.
+# Resolve tags through the registry, keeping them dynamic across tag reloads.
+migrate_file("fabric/java/mekanism/neoshim/neoforge/common/crafting/SizedIngredient.java", [
+    ("Ingredient.of(tag)", "Ingredient.of(net.minecraft.core.registries.BuiltInRegistries.ITEM.getOrThrow(tag))"),
+])
+migrate_file("api/java/mekanism/api/recipes/ingredients/creator/IItemStackIngredientCreator.java", [
+    ("Ingredient.of(tag)", "Ingredient.of(net.minecraft.core.registries.BuiltInRegistries.ITEM.getOrThrow(tag))"),
+    ("Ingredient.fromValues(tags.stream().map(Ingredient.TagValue::new))", "mekanism.neoshim.neoforge.common.crafting.CompoundIngredient.of(tags.stream().map(tag -> Ingredient.of(net.minecraft.core.registries.BuiltInRegistries.ITEM.getOrThrow(tag))).toList())"),
+])
+migrate_file("fabric/java/mekanism/fabric/compat/IngredientCodecs.java", [
+    ("Ingredient.of(new ItemStack(holder))", "Ingredient.of(holder.value())"),
+    ("TagKey.codec(Registries.ITEM).parse(ops, tag).map(Ingredient::of)", "TagKey.codec(Registries.ITEM).parse(ops, tag).map(key -> Ingredient.of(net.minecraft.core.registries.BuiltInRegistries.ITEM.getOrThrow(key)))"),
+    ("Ingredient.CODEC_NONEMPTY", "Ingredient.CODEC"),
+])
+migrate_file("fabric/java/mekanism/neoshim/neoforge/common/crafting/CompoundIngredient.java", [
+    ("Arrays.stream(child.getItems())", "child.items().map(ItemStack::new)"),
+])
+
+# World data for forced chunks: preserve the original NBT payload and file name.
+# This data class does not require registry lookup to encode/decode.
+migrate_file("fabric/java/mekanism/neoshim/neoforge/common/world/chunk/ForcedChunkStore.java", [
+    ("import net.minecraft.world.level.saveddata.SavedData;", "import net.minecraft.world.level.saveddata.SavedData;\nimport net.minecraft.world.level.saveddata.SavedDataType;"),
+    ("private static final SavedData.Factory<ForcedChunkStore> FACTORY = new SavedData.Factory<>(ForcedChunkStore::new, ForcedChunkStore::load, null);", "private static final SavedDataType<ForcedChunkStore> FACTORY = new SavedDataType<>(NAME, ForcedChunkStore::new,\n          CompoundTag.CODEC.xmap(ForcedChunkStore::load, store -> store.save(new CompoundTag())), null);"),
+    ("computeIfAbsent(FACTORY, NAME)", "computeIfAbsent(FACTORY)"),
+    ("private static ForcedChunkStore load(CompoundTag tag, HolderLookup.Provider provider)", "private static ForcedChunkStore load(CompoundTag tag)"),
+    ("tag.getList(controllerId, Tag.TAG_COMPOUND)", "tag.getListOrEmpty(controllerId)"),
+    ('ownerTag.getLong("pos")', 'ownerTag.getLong("pos").orElse(0L)'),
+    ('ownerTag.getLongArray("chunks")', 'ownerTag.getLongArray("chunks").orElseGet(() -> new long[0])'),
+    ('ownerTag.getLongArray("ticking")', 'ownerTag.getLongArray("ticking").orElseGet(() -> new long[0])'),
+    ("    @Override\n    public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider)", "    public CompoundTag save(CompoundTag tag)"),
+    ("level.dimension().location()", "level.dimension().identifier()"),
+])
+print("Batch 22: server identity, ingredient constructors and forced-chunk persistence migrated")
