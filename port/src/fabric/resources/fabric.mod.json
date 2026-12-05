@@ -225,9 +225,6 @@
       ],
       "net/minecraft/class_332": [
         "mekanism/neoshim/neoforge/client/extensions/IGuiGraphicsExtension"
-      ],
-      "net/minecraft/class_979": [
-        "mekanism/neoshim/neoforge/client/extensions/IElytraLayerExtension<TT;>"
       ]
     }
   }
