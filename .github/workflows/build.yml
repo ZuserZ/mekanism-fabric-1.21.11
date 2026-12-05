@@ -22,6 +22,13 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+      - name: Apply verified mapping renames
+        working-directory: .
+        shell: bash
+        run: |
+          python3 .github/scripts/migrate_12111.py
+          git diff --binary > port/mapping-migration.patch
+          git diff --stat
       - name: Compile port and capture diagnostics
         shell: bash
         run: |
@@ -33,5 +40,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: port-1.21.11-diagnostics
-          path: port/build-diagnostic.log
+          path: |
+            port/build-diagnostic.log
+            port/mapping-migration.patch
           if-no-files-found: warn
