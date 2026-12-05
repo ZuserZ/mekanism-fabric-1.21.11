@@ -3570,3 +3570,98 @@ for path in sorted(SRC.rglob("*.java")):
     if migrated != data:
         path.write_text(migrated, encoding="utf-8")
 print("Batch 24: codec-backed saved data and identity API migration complete")
+
+
+# Batch 25: ownerless vanilla chunk tickets. Mekanism retains ownership in
+# ForcedChunkStore; a ticket is removed only when its last owner releases it.
+controller = SRC / "fabric/java/mekanism/neoshim/neoforge/common/world/chunk/TicketController.java"
+controller.write_text("""package mekanism.neoshim.neoforge.common.world.chunk;
+
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.level.ChunkPos;
+import org.jetbrains.annotations.Nullable;
+
+public record TicketController(Identifier id, @Nullable LoadingValidationCallback callback) {
+    static final Map<Identifier, TicketController> CONTROLLERS = new ConcurrentHashMap<>();
+    private static TicketType loadingTicket;
+    private static TicketType tickingTicket;
+    private static TicketType robitTicket;
+
+    public static void registerTicketTypes() {
+        if (loadingTicket != null) return;
+        loadingTicket = register("forced_loading", TicketType.NO_TIMEOUT,
+              TicketType.FLAG_LOADING | TicketType.FLAG_KEEP_DIMENSION_ACTIVE);
+        tickingTicket = register("forced_ticking", TicketType.NO_TIMEOUT,
+              TicketType.FLAG_LOADING | TicketType.FLAG_SIMULATION | TicketType.FLAG_KEEP_DIMENSION_ACTIVE);
+        robitTicket = register("robit_unload", 20,
+              TicketType.FLAG_LOADING | TicketType.FLAG_SIMULATION | TicketType.FLAG_CAN_EXPIRE_IF_UNLOADED);
+    }
+
+    private static TicketType register(String name, long timeout, int flags) {
+        return Registry.register(BuiltInRegistries.TICKET_TYPE,
+              Identifier.fromNamespaceAndPath("mekanism", name), new TicketType(timeout, flags));
+    }
+
+    public static TicketType robitTicket() {
+        if (robitTicket == null) throw new IllegalStateException("Mekanism ticket types are not registered");
+        return robitTicket;
+    }
+
+    public TicketController {
+        CONTROLLERS.put(id, this);
+    }
+
+    public TicketController(Identifier id) {
+        this(id, null);
+    }
+
+    public boolean forceChunk(ServerLevel level, BlockPos owner, int chunkX, int chunkZ, boolean add, boolean ticking) {
+        ChunkPos pos = new ChunkPos(chunkX, chunkZ);
+        TicketType ticket = ticking ? tickingTicket : loadingTicket;
+        if (ticket == null) throw new IllegalStateException("Mekanism ticket types are not registered");
+        ForcedChunkStore store = ForcedChunkStore.get(level);
+        store.update(id, owner, pos.toLong(), add, ticking);
+        // Radius zero targets the requested chunk, not an unintended larger area.
+        if (add) {
+            level.getChunkSource().addTicketWithRadius(ticket, pos, 0);
+        } else if (!store.hasOwner(pos.toLong(), ticking)) {
+            level.getChunkSource().removeTicketWithRadius(ticket, pos, 0);
+        }
+        return true;
+    }
+
+    public boolean forceChunk(ServerLevel level, net.minecraft.world.entity.Entity owner, int chunkX, int chunkZ, boolean add, boolean ticking) {
+        return forceChunk(level, owner.blockPosition(), chunkX, chunkZ, add, ticking);
+    }
+}
+""", encoding="utf-8")
+
+migrate_file("fabric/java/mekanism/neoshim/neoforge/common/world/chunk/ForcedChunkStore.java", [
+    ("    /** Re-adds every saved ticket, then lets each controller validate its own. */", """    boolean hasOwner(long chunk, boolean ticking) {
+        for (Map<BlockPos, TicketSet> owners : blockTickets.values()) {
+            for (TicketSet set : owners.values()) {
+                if ((ticking ? set.ticking() : set.nonTicking()).contains(chunk)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Re-adds every saved ticket, then lets each controller validate its own. */"""),
+])
+migrate_file("fabric/java/mekanism/fabric/MekanismFabric.java", [
+    ("        IngredientCodecs.registerNeoForgeIngredientTypes();", "        IngredientCodecs.registerNeoForgeIngredientTypes();\n        mekanism.neoshim.neoforge.common.world.chunk.TicketController.registerTicketTypes();"),
+])
+migrate_file("main/java/mekanism/common/entity/EntityRobit.java", [
+    ('    private static final TicketType<Integer> ROBIT_CHUNK_UNLOAD = TicketType.create("robit_chunk_unload", Integer::compareTo, SharedConstants.TICKS_PER_SECOND);', ''),
+    ('addRegionTicket(ROBIT_CHUNK_UNLOAD, new ChunkPos(blockPosition()), 2, getId())', 'addTicketWithRadius(mekanism.neoshim.neoforge.common.world.chunk.TicketController.robitTicket(), new ChunkPos(blockPosition()), 2)'),
+])
+print("Batch 25: registered ticket types and shared ownership-aware chunk loading")
