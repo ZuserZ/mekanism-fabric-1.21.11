@@ -158,6 +158,17 @@ print(f"NBT migration: {nbt_changed} compiler-confirmed lines changed")
 # Second pass: do not shift the line numbers used by the earlier NBT fixes.
 # Names verified against the 1.21.1 and 1.21.11 Mojang mappings.
 SECOND_MAP = {
+    # Additional package moves verified against the 1.21.11 migration primer and mappings.
+    "net.minecraft.client.model.ArmorStandModel": "net.minecraft.client.model.object.armorstand.ArmorStandModel",
+    "net.minecraft.client.model.ArmorStandArmorModel": "net.minecraft.client.model.object.armorstand.ArmorStandArmorModel",
+    "net.minecraft.client.model.PlayerModel": "net.minecraft.client.model.player.PlayerModel",
+    "net.minecraft.client.model.ElytraModel": "net.minecraft.client.model.object.equipment.ElytraModel",
+    "net.minecraft.client.model.ShieldModel": "net.minecraft.client.model.object.equipment.ShieldModel",
+    "net.minecraft.client.model.PlayerCapeModel": "net.minecraft.client.model.player.PlayerCapeModel",
+    "net.minecraft.client.model.PlayerEarsModel": "net.minecraft.client.model.player.PlayerEarsModel",
+    "net.minecraft.world.item.ArmorMaterial": "net.minecraft.world.item.equipment.ArmorMaterial",
+    "net.minecraft.world.entity.animal.Cow": "net.minecraft.world.entity.animal.cow.Cow",
+    "net.minecraft.world.entity.animal.Fox": "net.minecraft.world.entity.animal.fox.Fox",
     "net.minecraft.core.component.DataComponentPredicate": "net.minecraft.core.component.DataComponentExactPredicate",
     "net.minecraft.world.level.portal.DimensionTransition": "net.minecraft.world.level.portal.TeleportTransition",
     "net.minecraft.client.resources.PlayerSkin": "net.minecraft.world.entity.player.PlayerSkin",
