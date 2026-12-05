@@ -3227,3 +3227,270 @@ migrate_file("fabric/java/mekanism/neoshim/neoforge/common/world/chunk/ForcedChu
     ("level.dimension().location()", "level.dimension().identifier()"),
 ])
 print("Batch 22: server identity, ingredient constructors and forced-chunk persistence migrated")
+
+
+# Batch 23: exact compiler-reported source lines from build 22.
+# Only unambiguous renamed API calls and legacy NBT default behavior.
+# Exact matching after earlier passes avoids touching unrelated methods.
+BUILD22_FIXES = [
+  [
+    "main/java/mekanism/common/content/gear/mekatool/ModuleFarmingUnit.java",
+    "offset = Vec3.atLowerCornerOf(side.getNormal()).scale(0.5);",
+    "offset = Vec3.atLowerCornerOf(side.getUnitVec3i()).scale(0.5);"
+  ],
+  [
+    "main/java/mekanism/common/recipe/lookup/cache/type/ItemInputCache.java",
+    "for (ItemStack item : input.getItems()) {",
+    "for (ItemStack item : input.items().map(ItemStack::new).toList()) {"
+  ],
+  [
+    "main/java/mekanism/common/content/qio/QIOCraftingWindow.java",
+    "for (ItemStack item : usedIngredient.getItems()) {",
+    "for (ItemStack item : usedIngredient.items().map(ItemStack::new).toList()) {"
+  ],
+  [
+    "main/java/mekanism/common/content/qio/QIOGlobalItemLookup.java",
+    "for (String key : nbt.getAllKeys()) {",
+    "for (String key : nbt.keySet()) {"
+  ],
+  [
+    "main/java/mekanism/common/content/qio/QIOGlobalItemLookup.java",
+    "for (String key : tag.getAllKeys()) {",
+    "for (String key : tag.keySet()) {"
+  ],
+  [
+    "main/java/mekanism/common/content/miner/MinerRegionCache.java",
+    "this.plains = Suppliers.memoize(() -> level.registryAccess().registryOrThrow(Registries.BIOME).getHolderOrThrow(Biomes.PLAINS));",
+    "this.plains = Suppliers.memoize(() -> level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(Biomes.PLAINS));"
+  ],
+  [
+    "main/java/mekanism/common/util/text/OwnerDisplay.java",
+    "name = player.getGameProfile().getName();",
+    "name = player.getGameProfile().name();"
+  ],
+  [
+    "main/java/mekanism/common/util/text/OwnerDisplay.java",
+    "name = owner.getGameProfile().getName();",
+    "name = owner.getGameProfile().name();"
+  ],
+  [
+    "main/java/mekanism/common/registration/impl/DataSerializerDeferredRegister.java",
+    "return register(name, Identifier.STREAM_CODEC.map(rl -> ResourceKey.create(registryName, rl), ResourceKey::location));",
+    "return register(name, Identifier.STREAM_CODEC.map(rl -> ResourceKey.create(registryName, rl), ResourceKey::identifier));"
+  ],
+  [
+    "main/java/mekanism/common/registries/MekanismRobitSkins.java",
+    "Registry<RobitSkin> robitSkins = registryAccess.registryOrThrow(MekanismAPI.ROBIT_SKIN_REGISTRY_NAME);",
+    "Registry<RobitSkin> robitSkins = registryAccess.lookupOrThrow(MekanismAPI.ROBIT_SKIN_REGISTRY_NAME);"
+  ],
+  [
+    "main/java/mekanism/common/registries/MekanismRobitSkins.java",
+    "return new SkinLookup(BASE, robitSkins.getOrThrow(BASE));",
+    "return new SkinLookup(BASE, robitSkins.getValueOrThrow(BASE));"
+  ],
+  [
+    "main/java/mekanism/common/entity/EntityRobit.java",
+    "builder.define(OWNER_UUID, Mekanism.gameProfile.getId());",
+    "builder.define(OWNER_UUID, Mekanism.gameProfile.id());"
+  ],
+  [
+    "main/java/mekanism/common/entity/EntityRobit.java",
+    "Registry<RobitSkin> robitSkins = level().registryAccess().registryOrThrow(MekanismAPI.ROBIT_SKIN_REGISTRY_NAME);",
+    "Registry<RobitSkin> robitSkins = level().registryAccess().lookupOrThrow(MekanismAPI.ROBIT_SKIN_REGISTRY_NAME);"
+  ],
+  [
+    "main/java/mekanism/common/entity/EntityRobit.java",
+    "skin = robitSkins.getOrThrow(skinKey);",
+    "skin = robitSkins.getValueOrThrow(skinKey);"
+  ],
+  [
+    "main/java/mekanism/client/render/lib/Quad.java",
+    "Vec3i normal = side.getNormal();",
+    "Vec3i normal = side.getUnitVec3i();"
+  ],
+  [
+    "main/java/mekanism/common/lib/math/Pos3D.java",
+    "return translate(direction.getNormal().getX() * amount, direction.getNormal().getY() * amount, direction.getNormal().getZ() * amount);",
+    "return translate(direction.getUnitVec3i().getX() * amount, direction.getUnitVec3i().getY() * amount, direction.getUnitVec3i().getZ() * amount);"
+  ],
+  [
+    "main/java/mekanism/common/lib/radiation/Meltdown.java",
+    "tag.getDouble(SerializationConstants.CHANCE),",
+    "tag.getDouble(SerializationConstants.CHANCE).orElse(0D),"
+  ],
+  [
+    "main/java/mekanism/common/tile/TileEntityPersonalBarrel.java",
+    "Vec3i vec3i = state.getValue(BarrelBlock.FACING).getNormal();",
+    "Vec3i vec3i = state.getValue(BarrelBlock.FACING).getUnitVec3i();"
+  ],
+  [
+    "main/java/mekanism/common/Mekanism.java",
+    "logger.info(\"Fake player readout: UUID = {}, name = {}\", gameProfile.getId(), gameProfile.getName());",
+    "logger.info(\"Fake player readout: UUID = {}, name = {}\", gameProfile.id(), gameProfile.name());"
+  ],
+  [
+    "main/java/mekanism/common/inventory/container/entity/robit/MainRobitContainer.java",
+    ".registryOrThrow(MekanismAPI.ROBIT_SKIN_REGISTRY_NAME);",
+    ".lookupOrThrow(MekanismAPI.ROBIT_SKIN_REGISTRY_NAME);"
+  ],
+  [
+    "main/java/mekanism/common/world/GenHandler.java",
+    "Registry<PlacedFeature> placedFeatures = registryAccess.registryOrThrow(Registries.PLACED_FEATURE);",
+    "Registry<PlacedFeature> placedFeatures = registryAccess.lookupOrThrow(Registries.PLACED_FEATURE);"
+  ],
+  [
+    "main/java/mekanism/client/render/RenderResizableCuboid.java",
+    "Vec3 camPos = camera.getPosition();",
+    "Vec3 camPos = camera.position();"
+  ],
+  [
+    "main/java/mekanism/client/render/RenderTickHandler.java",
+    "render.distance = camera.getPosition().distanceToSqr(renderPos);",
+    "render.distance = camera.position().distanceToSqr(renderPos);"
+  ],
+  [
+    "main/java/mekanism/client/render/RenderTickHandler.java",
+    "boltRenderer.render(event.getPartialTick().getGameTimeDeltaPartialTick(false), event.getPoseStack(), renderer, event.getCamera().getPosition());",
+    "boltRenderer.render(event.getPartialTick().getGameTimeDeltaPartialTick(false), event.getPoseStack(), renderer, event.getCamera().position());"
+  ],
+  [
+    "main/java/mekanism/client/render/RenderTickHandler.java",
+    "Vec3 renderView = info.getPosition();",
+    "Vec3 renderView = info.position();"
+  ],
+  [
+    "main/java/mekanism/client/render/RenderTickHandler.java",
+    "Vec3 viewPosition = info.getPosition();",
+    "Vec3 viewPosition = info.position();"
+  ],
+  [
+    "main/java/mekanism/client/render/tileentity/MekanismTileEntityRenderer.java",
+    "Vec3 projectedView = camera.getPosition();",
+    "Vec3 projectedView = camera.position();"
+  ],
+  [
+    "main/java/mekanism/client/render/tileentity/RenderIndustrialAlarm.java",
+    "Vec3 offset = renderPos.subtract(camera.getPosition());",
+    "Vec3 offset = renderPos.subtract(camera.position());"
+  ],
+  [
+    "main/java/mekanism/client/render/tileentity/RenderEnergyCube.java",
+    "Vec3 offset = renderPos.subtract(camera.getPosition());",
+    "Vec3 offset = renderPos.subtract(camera.position());"
+  ],
+  [
+    "main/java/mekanism/client/render/tileentity/RenderSPS.java",
+    "start = start.add(Vec3.atLowerCornerOf(data.side.getNormal()).scale(0.5));",
+    "start = start.add(Vec3.atLowerCornerOf(data.side.getUnitVec3i()).scale(0.5));"
+  ],
+  [
+    "main/java/mekanism/client/render/lib/effect/BillboardingEffectRenderer.java",
+    "Vec3 pos = effect.getPos(partialTick).subtract(camera.getPosition());",
+    "Vec3 pos = effect.getPos(partialTick).subtract(camera.position());"
+  ],
+  [
+    "main/java/mekanism/client/render/obj/TransmitterBakedModel.java",
+    "Vector3f vecForDirection = Vec3.atLowerCornerOf(side.getNormal()).toVector3f();",
+    "Vector3f vecForDirection = Vec3.atLowerCornerOf(side.getUnitVec3i()).toVector3f();"
+  ],
+  [
+    "main/java/mekanism/client/particle/LaserParticle.java",
+    "Vec3 view = renderInfo.getPosition();",
+    "Vec3 view = renderInfo.position();"
+  ],
+  [
+    "main/java/mekanism/client/recipe_viewer/recipe/BoilerRecipeViewerRecipe.java",
+    "IngredientCreatorAccess.chemicalStack().fromHolder(MekanismAPI.CHEMICAL_REGISTRY.getHolderOrThrow(key), coolantAmount), water,",
+    "IngredientCreatorAccess.chemicalStack().fromHolder(MekanismAPI.CHEMICAL_REGISTRY.getOrThrow(key), coolantAmount), water,"
+  ],
+  [
+    "fabric/java/mekanism/fabric/datamaps/DataMapLoader.java",
+    "for (String typeId : root.getAllKeys()) {",
+    "for (String typeId : root.keySet()) {"
+  ],
+  [
+    "fabric/java/mekanism/fabric/datamaps/DataMapLoader.java",
+    "ResourceKey<?> key = ResourceKey.create(type.registryKey(), Identifier.parse(pair.getString(\"key\")));",
+    "ResourceKey<?> key = ResourceKey.create(type.registryKey(), Identifier.parse(pair.getString(\"key\").orElse(\"\")));"
+  ],
+  [
+    "fabric/java/mekanism/fabric/client/SmokeWorldDriver.java",
+    "registries -> registries.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),",
+    "registries -> registries.lookupOrThrow(Registries.WORLD_PRESET).getOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),"
+  ],
+  [
+    "fabric/java/mekanism/fabric/client/ScreenshotDriver.java",
+    "registries -> registries.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),",
+    "registries -> registries.lookupOrThrow(Registries.WORLD_PRESET).getOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),"
+  ],
+  [
+    "fabric/java/mekanism/fabric/compat/ConditionBridge.java",
+    "return NeoForgeRegistries.CONDITION_SERIALIZERS.get(Identifier.fromNamespaceAndPath(\"neoforge\", \"mod_loaded\"));",
+    "return NeoForgeRegistries.CONDITION_SERIALIZERS.getValue(Identifier.fromNamespaceAndPath(\"neoforge\", \"mod_loaded\"));"
+  ],
+  [
+    "fabric/java/mekanism/fabric/compat/ConditionBridge.java",
+    "return NeoForgeRegistries.CONDITION_SERIALIZERS.get(Identifier.fromNamespaceAndPath(\"neoforge\", \"not\"));",
+    "return NeoForgeRegistries.CONDITION_SERIALIZERS.getValue(Identifier.fromNamespaceAndPath(\"neoforge\", \"not\"));"
+  ],
+  [
+    "fabric/java/mekanism/fabric/compat/ConditionBridge.java",
+    "return NeoForgeRegistries.CONDITION_SERIALIZERS.get(Identifier.fromNamespaceAndPath(\"neoforge\", \"and\"));",
+    "return NeoForgeRegistries.CONDITION_SERIALIZERS.getValue(Identifier.fromNamespaceAndPath(\"neoforge\", \"and\"));"
+  ],
+  [
+    "fabric/java/mekanism/fabric/compat/ConditionBridge.java",
+    "return NeoForgeRegistries.CONDITION_SERIALIZERS.get(Identifier.fromNamespaceAndPath(\"neoforge\", \"or\"));",
+    "return NeoForgeRegistries.CONDITION_SERIALIZERS.getValue(Identifier.fromNamespaceAndPath(\"neoforge\", \"or\"));"
+  ],
+  [
+    "fabric/java/mekanism/fabric/compat/ConditionBridge.java",
+    "return NeoForgeRegistries.CONDITION_SERIALIZERS.get(Identifier.fromNamespaceAndPath(\"neoforge\", \"item_exists\"));",
+    "return NeoForgeRegistries.CONDITION_SERIALIZERS.getValue(Identifier.fromNamespaceAndPath(\"neoforge\", \"item_exists\"));"
+  ],
+  [
+    "fabric/java/mekanism/fabric/compat/BiomeModifierBridge.java",
+    "mekanism.neoshim.neoforge.registries.NeoForgeRegistries.BIOME_MODIFIER_SERIALIZERS.get(Identifier.parse(type));",
+    "mekanism.neoshim.neoforge.registries.NeoForgeRegistries.BIOME_MODIFIER_SERIALIZERS.getValue(Identifier.parse(type));"
+  ],
+  [
+    "fabric/java/mekanism/neoshim/neoforge/common/extensions/IIngredientExtension.java",
+    "return self().getItems().length == 0;",
+    "return self().items().findAny().isEmpty();"
+  ],
+  [
+    "fabric/java/mekanism/neoshim/neoforge/common/extensions/IRegistryExtension.java",
+    "return self().getResourceKey(element).map(ResourceKey::location).orElse(null);",
+    "return self().getResourceKey(element).map(ResourceKey::identifier).orElse(null);"
+  ],
+  [
+    "fabric/java/mekanism/neoshim/neoforge/common/crafting/IntersectionIngredient.java",
+    "return Arrays.stream(children.getFirst().getItems()).filter(this::test);",
+    "return children.getFirst().items().map(ItemStack::new).filter(this::test);"
+  ],
+  [
+    "fabric/java/mekanism/neoshim/neoforge/common/crafting/DifferenceIngredient.java",
+    "return Arrays.stream(base.getItems()).filter(stack -> !subtracted.test(stack));",
+    "return base.items().map(ItemStack::new).filter(stack -> !subtracted.test(stack));"
+  ],
+  [
+    "fabric/java/mekanism/neoshim/neoforge/common/world/chunk/ForcedChunkStore.java",
+    "for (String controllerId : tag.getAllKeys()) {",
+    "for (String controllerId : tag.keySet()) {"
+  ]
+]
+for relative, old, new in BUILD22_FIXES:
+    migrate_file(relative, [(old, new)])
+
+# Render factory method references missed by the preceding batch.
+for path in sorted(SRC.rglob("*.java")):
+    data = path.read_text(encoding="utf-8")
+    if "RenderType::entitySolid" not in data and "RenderType.entitySolid(" not in data:
+        continue
+    if "import net.minecraft.client.renderer.rendertype.RenderType;" not in data:
+        continue
+    migrated = data.replace("RenderType::entitySolid", "RenderTypes::entitySolid").replace("RenderType.entitySolid(", "RenderTypes.entitySolid(")
+    if "import net.minecraft.client.renderer.rendertype.RenderTypes;" not in migrated:
+        migrated = migrated.replace("import net.minecraft.client.renderer.rendertype.RenderType;", "import net.minecraft.client.renderer.rendertype.RenderType;\nimport net.minecraft.client.renderer.rendertype.RenderTypes;")
+    path.write_text(migrated, encoding="utf-8")
+print("Batch 23 complete: compiler-targeted registry, NBT, ingredients, identity and camera calls")
