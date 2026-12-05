@@ -154,3 +154,53 @@ for fix in NBT_FIXES:
     path.write_bytes("".join(lines).encode("utf-8"))
     nbt_changed += 1
 print(f"NBT migration: {nbt_changed} compiler-confirmed lines changed")
+
+# Second pass: do not shift the line numbers used by the earlier NBT fixes.
+# Names verified against the 1.21.1 and 1.21.11 Mojang mappings.
+SECOND_MAP = {
+    "net.minecraft.core.component.DataComponentPredicate": "net.minecraft.core.component.DataComponentExactPredicate",
+    "net.minecraft.world.level.portal.DimensionTransition": "net.minecraft.world.level.portal.TeleportTransition",
+    "net.minecraft.client.resources.PlayerSkin": "net.minecraft.world.entity.player.PlayerSkin",
+    "net.minecraft.world.level.storage.loot.parameters.LootContextParam": "net.minecraft.util.context.ContextKey",
+    "net.minecraft.world.ItemInteractionResult": "net.minecraft.world.InteractionResult",
+    "net.minecraft.util.FastColor.ARGB32": "net.minecraft.util.ARGB",
+}
+SECOND_TOKENS = {
+    "DataComponentPredicate": "DataComponentExactPredicate",
+    "DimensionTransition": "TeleportTransition",
+    "PostDimensionTransition": "PostTeleportTransition",
+    "LootContextParam": "ContextKey",
+    "ItemInteractionResult": "InteractionResult",
+}
+second_changed = 0
+for path in sorted(SRC.rglob("*.java")):
+    data = path.read_bytes().decode("utf-8")
+    migrated = data
+    for old, new in SECOND_MAP.items():
+        migrated = re.sub(r"(?<![\w.])" + re.escape(old) + r"(?!\w)", new, migrated)
+    for old, new in SECOND_TOKENS.items():
+        migrated = re.sub(r"\b" + old + r"\b", new, migrated)
+    # The old annotations were removed by vanilla. This does not affect runtime.
+    migrated = re.sub(r"(?m)^[ \t]*import net\.minecraft\.(?:MethodsReturnNonnullByDefault|FieldsAreNonnullByDefault);[ \t]*\r?\n", "", migrated)
+    migrated = re.sub(r"@(?:MethodsReturnNonnullByDefault|FieldsAreNonnullByDefault)\b[ \t]*", "", migrated)
+    if "import net.minecraft.util.FastColor;" in migrated:
+        migrated = migrated.replace("import net.minecraft.util.FastColor;", "import net.minecraft.util.ARGB;")
+    migrated = migrated.replace("FastColor.ARGB32.", "ARGB.")
+    migrated = re.sub(r"\bARGB32\.", "ARGB.", migrated)
+    migrated = migrated.replace("InteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION", "InteractionResult.TRY_WITH_EMPTY_HAND")
+    migrated = migrated.replace("InteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION", "InteractionResult.PASS")
+    # Avoid duplicate imports after combining the two interaction result types.
+    seen = set()
+    out = []
+    for line in migrated.splitlines(keepends=True):
+        if line.startswith("import "):
+            key = line.strip()
+            if key in seen:
+                continue
+            seen.add(key)
+        out.append(line)
+    migrated = "".join(out)
+    if migrated != data:
+        path.write_bytes(migrated.encode("utf-8"))
+        second_changed += 1
+print(f"Second mapping migration: {second_changed} files changed")
