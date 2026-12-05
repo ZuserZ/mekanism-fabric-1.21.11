@@ -215,3 +215,1426 @@ for path in sorted(SRC.rglob("*.java")):
     migrated = re.sub(r"\bDataComponentInput\b", "net.minecraft.core.component.DataComponentGetter", migrated)
     if migrated != data:
         path.write_bytes(migrated.encode("utf-8"))
+
+# Third pass: only compiler-confirmed expressions, after the earlier mapping passes.
+# Exact source-line matching avoids rewriting unrelated methods with the same name.
+API_FIXES = [
+  {
+    "file": "fabric/java/mekanism/neoshim/neoforge/registries/DeferredHolder.java",
+    "old": "return this.key.location();",
+    "new": "return this.key.identifier();"
+  },
+  {
+    "file": "fabric/java/mekanism/neoshim/neoforge/registries/DeferredHolder.java",
+    "old": "return id.equals(this.key.location());",
+    "new": "return id.equals(this.key.identifier());"
+  },
+  {
+    "file": "fabric/java/mekanism/neoshim/neoforge/common/extensions/IHolderExtension.java",
+    "old": "return ((Holder<T>) this).unwrapKey().map(key -> key.location().toString()).orElse(\"[unregistered]\");",
+    "new": "return ((Holder<T>) this).unwrapKey().map(key -> key.identifier().toString()).orElse(\"[unregistered]\");"
+  },
+  {
+    "file": "api/java/mekanism/api/robit/RobitSkin.java",
+    "old": "return Util.makeDescriptionId(\"robit_skin\", key.location());",
+    "new": "return Util.makeDescriptionId(\"robit_skin\", key.identifier());"
+  },
+  {
+    "file": "api/java/mekanism/api/Chunk3D.java",
+    "old": "return \"[Chunk3D: \" + x + \", \" + z + \", dim=\" + dimension.location() + \"]\";",
+    "new": "return \"[Chunk3D: \" + x + \", \" + z + \", dim=\" + dimension.identifier() + \"]\";"
+  },
+  {
+    "file": "api/java/mekanism/api/chemical/ChemicalStack.java",
+    "old": "return key == null ? MekanismAPI.CHEMICAL_REGISTRY.getDefaultKey() : key.location();",
+    "new": "return key == null ? MekanismAPI.CHEMICAL_REGISTRY.getDefaultKey() : key.identifier();"
+  },
+  {
+    "file": "api/java/mekanism/api/security/ITypedSecurityUtils.java",
+    "old": "} else if (!player.level().isClientSide) {",
+    "new": "} else if (!player.level().isClientSide()) {"
+  },
+  {
+    "file": "api/java/mekanism/api/security/IBlockSecurityUtils.java",
+    "old": "} else if (!level.isClientSide) {",
+    "new": "} else if (!level.isClientSide()) {"
+  },
+  {
+    "file": "api/java/mekanism/api/MekanismAPI.java",
+    "old": "public static final Identifier EMPTY_CHEMICAL_NAME = EMPTY_CHEMICAL_KEY.location();",
+    "new": "public static final Identifier EMPTY_CHEMICAL_NAME = EMPTY_CHEMICAL_KEY.identifier();"
+  },
+  {
+    "file": "main/java/mekanism/common/content/gear/mekatool/ModuleFarmingUnit.java",
+    "old": "} else if (world.isClientSide) {",
+    "new": "} else if (world.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/content/gear/mekatool/ModuleShearingUnit.java",
+    "old": "return InteractionResult.sidedSuccess(level.isClientSide);",
+    "new": "return InteractionResult.sidedSuccess(level.isClientSide());"
+  },
+  {
+    "file": "main/java/mekanism/common/content/gear/mekatool/ModuleShearingUnit.java",
+    "old": "if (!world.isClientSide) {",
+    "new": "if (!world.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/item/gear/ItemAtomicDisassembler.java",
+    "old": "if (!world.isClientSide && entity instanceof ServerPlayer player && !player.isCreative() && getMode(stack) == DisassemblerMode.VEIN &&",
+    "new": "if (!world.isClientSide() && entity instanceof ServerPlayer player && !player.isCreative() && getMode(stack) == DisassemblerMode.VEIN &&"
+  },
+  {
+    "file": "fabric/java/mekanism/neoshim/neoforge/registries/DeferredRegister.java",
+    "old": "return this.registryKey.location();",
+    "new": "return this.registryKey.identifier();"
+  },
+  {
+    "file": "fabric/java/mekanism/neoshim/neoforge/registries/DeferredRegister.java",
+    "old": "return (Registry<T>) net.minecraft.core.registries.BuiltInRegistries.REGISTRY.get(this.registryKey.location());",
+    "new": "return (Registry<T>) net.minecraft.core.registries.BuiltInRegistries.REGISTRY.get(this.registryKey.identifier());"
+  },
+  {
+    "file": "main/java/mekanism/common/inventory/container/MekanismContainer.java",
+    "old": "SelectedWindowData selectedWindow = player.level().isClientSide ? getSelectedWindow() : getSelectedWindow(player.getUUID());",
+    "new": "SelectedWindowData selectedWindow = player.level().isClientSide() ? getSelectedWindow() : getSelectedWindow(player.getUUID());"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/component/TileComponentSecurity.java",
+    "old": "securityNBT.putUUID(SerializationConstants.OWNER_UUID, ownerUUID);",
+    "new": "securityNBT.store(SerializationConstants.OWNER_UUID, net.minecraft.core.UUIDUtil.CODEC, ownerUUID);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/component/TileComponentSecurity.java",
+    "old": "updateTag.putUUID(SerializationConstants.OWNER_UUID, ownerUUID);",
+    "new": "updateTag.store(SerializationConstants.OWNER_UUID, net.minecraft.core.UUIDUtil.CODEC, ownerUUID);"
+  },
+  {
+    "file": "main/java/mekanism/common/integration/computer/BaseComputerHelper.java",
+    "old": "wrapped.put(SerializationConstants.DIMENSION, convert(globalPos.dimension().location()));",
+    "new": "wrapped.put(SerializationConstants.DIMENSION, convert(globalPos.dimension().identifier()));"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/transmitter/DynamicNetwork.java",
+    "old": "return world == null ? EffectiveSide.get().isClient() : world.isClientSide;",
+    "new": "return world == null ? EffectiveSide.get().isClient() : world.isClientSide();"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/transmitter/DynamicNetwork.java",
+    "old": "Mekanism.logger.warn(\"Removed transmitter at position: {} in {} was different than expected.\", pos, world == null ? null : world.dimension().location());",
+    "new": "Mekanism.logger.warn(\"Removed transmitter at position: {} in {} was different than expected.\", pos, world == null ? null : world.dimension().identifier());"
+  },
+  {
+    "file": "main/java/mekanism/common/content/transporter/TransporterStack.java",
+    "old": "progress = updateTag.getInt(SerializationConstants.PROGRESS);",
+    "new": "progress = updateTag.getInt(SerializationConstants.PROGRESS).orElse(0);"
+  },
+  {
+    "file": "main/java/mekanism/common/content/transporter/TransporterStack.java",
+    "old": "progress = nbtTags.getInt(SerializationConstants.PROGRESS);",
+    "new": "progress = nbtTags.getInt(SerializationConstants.PROGRESS).orElse(0);"
+  },
+  {
+    "file": "main/java/mekanism/common/content/network/transmitter/Transmitter.java",
+    "old": "updateTag.putUUID(SerializationConstants.NETWORK, getTransmitterNetwork().getUUID());",
+    "new": "updateTag.store(SerializationConstants.NETWORK, net.minecraft.core.UUIDUtil.CODEC, getTransmitterNetwork().getUUID());"
+  },
+  {
+    "file": "main/java/mekanism/common/content/network/transmitter/Transmitter.java",
+    "old": "redstoneReactive = nbtTags.getBoolean(SerializationConstants.REDSTONE);",
+    "new": "redstoneReactive = nbtTags.getBoolean(SerializationConstants.REDSTONE).orElse(false);"
+  },
+  {
+    "file": "main/java/mekanism/common/content/network/transmitter/LogisticalTransporterBase.java",
+    "old": "CompoundTag compound = tagList.getCompound(i);",
+    "new": "CompoundTag compound = tagList.getCompoundOrEmpty(i);"
+  },
+  {
+    "file": "main/java/mekanism/common/content/network/transmitter/LogisticalTransporterBase.java",
+    "old": "addStack(compound.getInt(SerializationConstants.INDEX), stack);",
+    "new": "addStack(compound.getInt(SerializationConstants.INDEX).orElse(0), stack);"
+  },
+  {
+    "file": "main/java/mekanism/common/content/network/transmitter/LogisticalTransporterBase.java",
+    "old": "addStack(nextId++, TransporterStack.readFromNBT(provider, tagList.getCompound(i)));",
+    "new": "addStack(nextId++, TransporterStack.readFromNBT(provider, tagList.getCompoundOrEmpty(i)));"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/SidedBlockPos.java",
+    "old": "pos = tag.getLong(SerializationConstants.POSITION);",
+    "new": "pos = tag.getLong(SerializationConstants.POSITION).orElse(0L);"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/SidedBlockPos.java",
+    "old": "return new SidedBlockPos(pos, Direction.from3DDataValue(tag.getInt(SerializationConstants.SIDE)));",
+    "new": "return new SidedBlockPos(pos, Direction.from3DDataValue(tag.getInt(SerializationConstants.SIDE).orElse(0)));"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/frequency/FrequencyManager.java",
+    "old": "nbtTags.putUUID(SerializationConstants.OWNER_UUID, ownerUUID);",
+    "new": "nbtTags.store(SerializationConstants.OWNER_UUID, net.minecraft.core.UUIDUtil.CODEC, ownerUUID);"
+  },
+  {
+    "file": "main/java/mekanism/common/inventory/slot/BasicInventorySlot.java",
+    "old": "setStackUnchecked(SerializerHelper.parseOversizedOptional(provider, nbt.getCompound(SerializationConstants.ITEM)));",
+    "new": "setStackUnchecked(SerializerHelper.parseOversizedOptional(provider, nbt.getCompoundOrEmpty(SerializationConstants.ITEM)));"
+  },
+  {
+    "file": "main/java/mekanism/common/util/MekanismUtils.java",
+    "old": "if (reapply && !entity.level().isClientSide) {",
+    "new": "if (reapply && !entity.level().isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/util/MekanismUtils.java",
+    "old": "if (!entity.level().isClientSide) {",
+    "new": "if (!entity.level().isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/component/TileComponentChunkLoader.java",
+    "old": "LOGGER.debug(\"Attempting to remove {} chunk tickets. Pos: {} World: {}\", tickets, pos, world.dimension().location());",
+    "new": "LOGGER.debug(\"Attempting to remove {} chunk tickets. Pos: {} World: {}\", tickets, pos, world.dimension().identifier());"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/component/TileComponentChunkLoader.java",
+    "old": "LOGGER.debug(\"Attempting to add {} chunk tickets. Pos: {} World: {}\", tickets, prevPos, world.dimension().location());",
+    "new": "LOGGER.debug(\"Attempting to add {} chunk tickets. Pos: {} World: {}\", tickets, prevPos, world.dimension().identifier());"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/component/TileComponentChunkLoader.java",
+    "old": "world.dimension().location());",
+    "new": "world.dimension().identifier());"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/component/TileComponentChunkLoader.java",
+    "old": "Identifier worldName = world.dimension().location();",
+    "new": "Identifier worldName = world.dimension().identifier();"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/component/TileComponentEjector.java",
+    "old": "strictInput = ejectorNBT.getBoolean(SerializationConstants.STRICT_INPUT);",
+    "new": "strictInput = ejectorNBT.getBoolean(SerializationConstants.STRICT_INPUT).orElse(false);"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/multiblock/IValveHandler.java",
+    "old": "CompoundTag valveNBT = valves.getCompound(i);",
+    "new": "CompoundTag valveNBT = valves.getCompoundOrEmpty(i);"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/multiblock/IValveHandler.java",
+    "old": "Direction side = Direction.from3DDataValue(valveNBT.getInt(SerializationConstants.SIDE));",
+    "new": "Direction side = Direction.from3DDataValue(valveNBT.getInt(SerializationConstants.SIDE).orElse(0));"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/multiblock/MultiblockCache.java",
+    "old": "int stored = tag.getInt(getStoredTagKey());",
+    "new": "int stored = tag.getInt(getStoredTagKey()).orElse(0);"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/multiblock/MultiblockData.java",
+    "old": "tag.putUUID(SerializationConstants.INVENTORY_ID, inventoryID);",
+    "new": "tag.store(SerializationConstants.INVENTORY_ID, net.minecraft.core.UUIDUtil.CODEC, inventoryID);"
+  },
+  {
+    "file": "main/java/mekanism/common/inventory/slot/FluidInventorySlot.java",
+    "old": "isDraining = nbt.getBoolean(SerializationConstants.DRAINING);",
+    "new": "isDraining = nbt.getBoolean(SerializationConstants.DRAINING).orElse(false);"
+  },
+  {
+    "file": "main/java/mekanism/common/inventory/slot/FluidInventorySlot.java",
+    "old": "isFilling = nbt.getBoolean(SerializationConstants.FILLING);",
+    "new": "isFilling = nbt.getBoolean(SerializationConstants.FILLING).orElse(false);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/prefab/TileEntityMultiblock.java",
+    "old": "nbtTags.putUUID(SerializationConstants.INVENTORY_ID, cachedID);",
+    "new": "nbtTags.store(SerializationConstants.INVENTORY_ID, net.minecraft.core.UUIDUtil.CODEC, cachedID);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/prefab/TileEntityStructuralMultiblock.java",
+    "old": "hasFormedMultiblock = tag.getBoolean(SerializationConstants.FORMED);",
+    "new": "hasFormedMultiblock = tag.getBoolean(SerializationConstants.FORMED).orElse(false);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/prefab/TileEntityStructuralMultiblock.java",
+    "old": "canAccessGui = tag.getBoolean(SerializationConstants.GUI);",
+    "new": "canAccessGui = tag.getBoolean(SerializationConstants.GUI).orElse(false);"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/multiblock/MultiblockManager.java",
+    "old": "CompoundTag cacheTags = cachesNbt.getCompound(i);",
+    "new": "CompoundTag cacheTags = cachesNbt.getCompoundOrEmpty(i);"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/multiblock/MultiblockManager.java",
+    "old": "cacheTags.putUUID(SerializationConstants.INVENTORY_ID, entry.getKey());",
+    "new": "cacheTags.store(SerializationConstants.INVENTORY_ID, net.minecraft.core.UUIDUtil.CODEC, entry.getKey());"
+  },
+  {
+    "file": "main/java/mekanism/common/inventory/slot/HybridInventorySlot.java",
+    "old": "isDraining = nbt.getBoolean(SerializationConstants.DRAINING);",
+    "new": "isDraining = nbt.getBoolean(SerializationConstants.DRAINING).orElse(false);"
+  },
+  {
+    "file": "main/java/mekanism/common/inventory/slot/HybridInventorySlot.java",
+    "old": "isFilling = nbt.getBoolean(SerializationConstants.FILLING);",
+    "new": "isFilling = nbt.getBoolean(SerializationConstants.FILLING).orElse(false);"
+  },
+  {
+    "file": "main/java/mekanism/common/content/sps/SPSMultiblockData.java",
+    "old": "lastReceivedEnergy = tag.getLong(SerializationConstants.ENERGY_USAGE);",
+    "new": "lastReceivedEnergy = tag.getLong(SerializationConstants.ENERGY_USAGE).orElse(0L);"
+  },
+  {
+    "file": "main/java/mekanism/common/content/sps/SPSMultiblockData.java",
+    "old": "lastProcessed = tag.getDouble(SerializationConstants.LAST_PROCESSED);",
+    "new": "lastProcessed = tag.getDouble(SerializationConstants.LAST_PROCESSED).orElse(0D);"
+  },
+  {
+    "file": "main/java/mekanism/common/content/sps/SPSMultiblockData.java",
+    "old": "CompoundTag tag = list.getCompound(i);",
+    "new": "CompoundTag tag = list.getCompoundOrEmpty(i);"
+  },
+  {
+    "file": "main/java/mekanism/common/content/sps/SPSMultiblockData.java",
+    "old": "Direction side = Direction.from3DDataValue(tag.getInt(SerializationConstants.SIDE));",
+    "new": "Direction side = Direction.from3DDataValue(tag.getInt(SerializationConstants.SIDE).orElse(0));"
+  },
+  {
+    "file": "main/java/mekanism/common/content/sps/SPSMultiblockData.java",
+    "old": "data.prevLevel = tag.getInt(SerializationConstants.LEVEL);",
+    "new": "data.prevLevel = tag.getInt(SerializationConstants.LEVEL).orElse(0);"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/transmitter/DynamicBufferedNetwork.java",
+    "old": "if (world != null && !world.isClientSide && world.getGameTime() != lastMarkDirtyTime) {",
+    "new": "if (world != null && !world.isClientSide() && world.getGameTime() != lastMarkDirtyTime) {"
+  },
+  {
+    "file": "main/java/mekanism/common/content/network/transmitter/MechanicalPipe.java",
+    "old": "saveShare = FluidStack.parseOptional(provider, nbtTags.getCompound(SerializationConstants.FLUID));",
+    "new": "saveShare = FluidStack.parseOptional(provider, nbtTags.getCompoundOrEmpty(SerializationConstants.FLUID));"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/math/Range3D.java",
+    "old": "return \"[Range3D: \" + xMin + \", \" + zMin + \", \" + xMax + \", \" + zMax + \", dim=\" + dimension.location() + \"]\";",
+    "new": "return \"[Range3D: \" + xMin + \", \" + zMin + \", \" + xMax + \", \" + zMax + \", dim=\" + dimension.identifier() + \"]\";"
+  },
+  {
+    "file": "main/java/mekanism/common/content/network/transmitter/PressurizedTube.java",
+    "old": "saveShare = ChemicalStack.parseOptional(provider, nbtTags.getCompound(SerializationConstants.BOXED_CHEMICAL));",
+    "new": "saveShare = ChemicalStack.parseOptional(provider, nbtTags.getCompoundOrEmpty(SerializationConstants.BOXED_CHEMICAL));"
+  },
+  {
+    "file": "main/java/mekanism/common/content/network/transmitter/PressurizedTube.java",
+    "old": "network.setLastChemical(Chemical.parseOptionalHolder(provider, tag.getString(SerializationConstants.CHEMICAL)));",
+    "new": "network.setLastChemical(Chemical.parseOptionalHolder(provider, tag.getString(SerializationConstants.CHEMICAL).orElse(\"\")));"
+  },
+  {
+    "file": "main/java/mekanism/common/content/network/transmitter/UniversalCable.java",
+    "old": "lastWrite = nbtTags.getLong(SerializationConstants.ENERGY);",
+    "new": "lastWrite = nbtTags.getLong(SerializationConstants.ENERGY).orElse(0L);"
+  },
+  {
+    "file": "main/java/mekanism/common/content/qio/QIOCraftingWindow.java",
+    "old": "if (world != null && !world.isClientSide) {",
+    "new": "if (world != null && !world.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/content/qio/QIOGlobalItemLookup.java",
+    "old": "loadAliases(nbt.getCompound(SerializationConstants.ALIASES));",
+    "new": "loadAliases(nbt.getCompoundOrEmpty(SerializationConstants.ALIASES));"
+  },
+  {
+    "file": "main/java/mekanism/common/content/qio/QIOGlobalItemLookup.java",
+    "old": "aliases.putUUID(entry.getKey().toString(), entry.getValue());",
+    "new": "aliases.store(entry.getKey().toString(), net.minecraft.core.UUIDUtil.CODEC, entry.getValue());"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityDigitalMiner.java",
+    "old": "setMinY(Mth.clamp(newMinY, level.getMinBuildHeight(), getMaxY()));",
+    "new": "setMinY(Mth.clamp(newMinY, level.getMinY(), getMaxY()));"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityDigitalMiner.java",
+    "old": "setMaxY(Mth.clamp(newMaxY, getMinY(), level.getMaxBuildHeight() - 1));",
+    "new": "setMaxY(Mth.clamp(newMaxY, getMinY(), level.getMaxY()));"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityDigitalMiner.java",
+    "old": "Mekanism.logger.error(\"Filter failed or can't mine: {} @ {} {}\", state, getWorldNN().dimension().location(), pos);",
+    "new": "Mekanism.logger.error(\"Filter failed or can't mine: {} @ {} {}\", state, getWorldNN().dimension().identifier(), pos);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityDigitalMiner.java",
+    "old": "Mekanism.logger.error(\"State was air or was blacklisted (mismatch between search and runtime): {} @ {} {}\", state, getWorldNN().dimension().location(), pos);",
+    "new": "Mekanism.logger.error(\"State was air or was blacklisted (mismatch between search and runtime): {} @ {} {}\", state, getWorldNN().dimension().identifier(), pos);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityDigitalMiner.java",
+    "old": "Mekanism.logger.debug(\"Block was not loaded {} {}\", getWorldNN().dimension().location(), pos);",
+    "new": "Mekanism.logger.debug(\"Block was not loaded {} {}\", getWorldNN().dimension().identifier(), pos);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityDigitalMiner.java",
+    "old": "Mekanism.logger.debug(\"Denied mining block: {} @ {} {}\", state, level.dimension().location(), pos);",
+    "new": "Mekanism.logger.debug(\"Denied mining block: {} @ {} {}\", state, level.dimension().identifier(), pos);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityDigitalMiner.java",
+    "old": "running = nbt.getBoolean(SerializationConstants.RUNNING);",
+    "new": "running = nbt.getBoolean(SerializationConstants.RUNNING).orElse(false);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityDigitalMiner.java",
+    "old": "delay = nbt.getInt(SerializationConstants.DELAY);",
+    "new": "delay = nbt.getInt(SerializationConstants.DELAY).orElse(0);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityDigitalMiner.java",
+    "old": "numPowering = nbt.getInt(SerializationConstants.NUM_POWERING);",
+    "new": "numPowering = nbt.getInt(SerializationConstants.NUM_POWERING).orElse(0);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityDigitalMiner.java",
+    "old": "setMinY(Math.max(newMinY, level.getMinBuildHeight()));",
+    "new": "setMinY(Math.max(newMinY, level.getMinY()));"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityDigitalMiner.java",
+    "old": "setMaxY(Math.min(newMaxY, level.getMaxBuildHeight() - 1));",
+    "new": "setMaxY(Math.min(newMaxY, level.getMaxY()));"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityDigitalMiner.java",
+    "old": "int min = level.getMinBuildHeight();",
+    "new": "int min = level.getMinY();"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityDigitalMiner.java",
+    "old": "int max = level.getMaxBuildHeight() - 1;",
+    "new": "int max = level.getMaxY();"
+  },
+  {
+    "file": "main/java/mekanism/common/content/miner/MinerRegionCache.java",
+    "old": "return this.level.getMinBuildHeight();",
+    "new": "return this.level.getMinY();"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/prefab/TileEntityInternalMultiblock.java",
+    "old": "updateTag.putUUID(SerializationConstants.INVENTORY_ID, multiblockUUID);",
+    "new": "updateTag.store(SerializationConstants.INVENTORY_ID, net.minecraft.core.UUIDUtil.CODEC, multiblockUUID);"
+  },
+  {
+    "file": "main/java/mekanism/common/block/attribute/AttributeHasBounding.java",
+    "old": "Mekanism.logger.warn(\"Skipping removing block, expected bounding block but the block at {} in {} was {}\", p, level.dimension().location(),",
+    "new": "Mekanism.logger.warn(\"Skipping removing block, expected bounding block but the block at {} in {} was {}\", p, level.dimension().identifier(),"
+  },
+  {
+    "file": "main/java/mekanism/common/block/attribute/AttributeHasBounding.java",
+    "old": "Mekanism.logger.warn(\"Unable to find Bounding Block Tile at: {} in {}\", boundingLocation, level.dimension().location());",
+    "new": "Mekanism.logger.warn(\"Unable to find Bounding Block Tile at: {} in {}\", boundingLocation, level.dimension().identifier());"
+  },
+  {
+    "file": "main/java/mekanism/common/block/attribute/AttributeHasBounding.java",
+    "old": "Mekanism.logger.warn(\"Unable to set Bounding Block at: {} in {}\", boundingLocation, level.dimension().location());",
+    "new": "Mekanism.logger.warn(\"Unable to set Bounding Block at: {} in {}\", boundingLocation, level.dimension().identifier());"
+  },
+  {
+    "file": "main/java/mekanism/common/block/attribute/AttributeHasBounding.java",
+    "old": "Mekanism.logger.warn(\"Unable to find Bounding Block Tile for sync at: {} in {}\", boundingLocation, level.dimension().location());",
+    "new": "Mekanism.logger.warn(\"Unable to find Bounding Block Tile for sync at: {} in {}\", boundingLocation, level.dimension().identifier());"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "setter.accept(nbt.getInt(key));",
+    "new": "setter.accept(nbt.getInt(key).orElse(0));"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "setter.accept(nbt.getLong(key));",
+    "new": "setter.accept(nbt.getLong(key).orElse(0L));"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "setter.accept(nbt.getDouble(key));",
+    "new": "setter.accept(nbt.getDouble(key).orElse(0D));"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "setter.accept(nbt.getString(key));",
+    "new": "setter.accept(nbt.getString(key).orElse(\"\"));"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "setter.accept(nbt.getCompound(key));",
+    "new": "setter.accept(nbt.getCompoundOrEmpty(key));"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "setter.accept(FluidStack.parseOptional(provider, nbt.getCompound(key)));",
+    "new": "setter.accept(FluidStack.parseOptional(provider, nbt.getCompoundOrEmpty(key)));"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "setter.accept(ChemicalStack.parseOptional(provider, nbt.getCompound(key)));",
+    "new": "setter.accept(ChemicalStack.parseOptional(provider, nbt.getCompoundOrEmpty(key)));"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "String string = nbt.getString(key);",
+    "new": "String string = nbt.getString(key).orElse(\"\");"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "Identifier value = Identifier.tryParse(nbt.getString(key));",
+    "new": "Identifier value = Identifier.tryParse(nbt.getString(key).orElse(\"\"));"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "return indexLookup.apply(nbt.getInt(key));",
+    "new": "return indexLookup.apply(nbt.getInt(key).orElse(0));"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "setter.accept(indexLookup.apply(nbt.getInt(key)));",
+    "new": "setter.accept(indexLookup.apply(nbt.getInt(key).orElse(0)));"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "Identifier rl = Identifier.tryParse(nbt.getString(key));",
+    "new": "Identifier rl = Identifier.tryParse(nbt.getString(key).orElse(\"\"));"
+  },
+  {
+    "file": "main/java/mekanism/common/util/NBTUtils.java",
+    "old": "nbt.putString(key, entry.location().toString());",
+    "new": "nbt.putString(key, entry.identifier().toString());"
+  },
+  {
+    "file": "main/java/mekanism/common/util/text/OwnerDisplay.java",
+    "old": "} else if (player != null && !player.level().isClientSide || player == null && EffectiveSide.get().isServer()) {",
+    "new": "} else if (player != null && !player.level().isClientSide() || player == null && EffectiveSide.get().isServer()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/util/WorldUtils.java",
+    "old": "if (!(accessor instanceof Level level) || !level.isClientSide) {",
+    "new": "if (!(accessor instanceof Level level) || !level.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/util/RegistryUtils.java",
+    "old": "Identifier name = Identifier.tryParse(nbt.getString(SerializationConstants.ID));",
+    "new": "Identifier name = Identifier.tryParse(nbt.getString(SerializationConstants.ID).orElse(\"\"));"
+  },
+  {
+    "file": "main/java/mekanism/common/util/RegistryUtils.java",
+    "old": "return key.location();",
+    "new": "return key.identifier();"
+  },
+  {
+    "file": "main/java/mekanism/common/util/RegistryUtils.java",
+    "old": "return key == null ? null : key.location();",
+    "new": "return key == null ? null : key.identifier();"
+  },
+  {
+    "file": "main/java/mekanism/common/util/InventoryUtils.java",
+    "old": "if (!level.isClientSide && !stack.isEmpty()) {",
+    "new": "if (!level.isClientSide() && !stack.isEmpty()) {"
+  },
+  {
+    "file": "fabric/java/mekanism/neoshim/neoforge/common/extensions/IBlockExtension.java",
+    "old": "return level.setBlock(pos, fluid.createLegacyBlock(), level.isClientSide ? 11 : 3);",
+    "new": "return level.setBlock(pos, fluid.createLegacyBlock(), level.isClientSide() ? 11 : 3);"
+  },
+  {
+    "file": "main/java/mekanism/common/command/builders/BuildCommand.java",
+    "old": ".filter(key -> key.location().getNamespace().startsWith(Mekanism.MODID))",
+    "new": ".filter(key -> key.identifier().getNamespace().startsWith(Mekanism.MODID))"
+  },
+  {
+    "file": "main/java/mekanism/common/attachments/BlockData.java",
+    "old": "CompoundTag spawnData = blockEntityTag.getCompound(key);",
+    "new": "CompoundTag spawnData = blockEntityTag.getCompoundOrEmpty(key);"
+  },
+  {
+    "file": "main/java/mekanism/common/attachments/BlockData.java",
+    "old": "RegistryUtils.getHolderById(spawnData.getCompound(SerializationConstants.ENTITY), BuiltInRegistries.ENTITY_TYPE)",
+    "new": "RegistryUtils.getHolderById(spawnData.getCompoundOrEmpty(SerializationConstants.ENTITY), BuiltInRegistries.ENTITY_TYPE)"
+  },
+  {
+    "file": "main/java/mekanism/common/attachments/containers/item/ComponentBackedInventorySlot.java",
+    "old": "setStack(SerializerHelper.parseOversizedOptional(provider, nbt.getCompound(SerializationConstants.ITEM)));",
+    "new": "setStack(SerializerHelper.parseOversizedOptional(provider, nbt.getCompoundOrEmpty(SerializationConstants.ITEM)));"
+  },
+  {
+    "file": "main/java/mekanism/common/attachments/containers/heat/ComponentBackedHeatCapacitor.java",
+    "old": "capacity = nbt.getDouble(SerializationConstants.HEAT_CAPACITY);",
+    "new": "capacity = nbt.getDouble(SerializationConstants.HEAT_CAPACITY).orElse(0D);"
+  },
+  {
+    "file": "main/java/mekanism/common/registration/impl/MekanismDamageType.java",
+    "old": "return key.location();",
+    "new": "return key.identifier();"
+  },
+  {
+    "file": "main/java/mekanism/common/registries/MekanismRobitSkins.java",
+    "old": "return name.location();",
+    "new": "return name.identifier();"
+  },
+  {
+    "file": "main/java/mekanism/common/entity/EntityRobit.java",
+    "old": "if (level() != null && !level().isClientSide && getFollowing() && getOwner() != null) {",
+    "new": "if (level() != null && !level().isClientSide() && getFollowing() && getOwner() != null) {"
+  },
+  {
+    "file": "main/java/mekanism/common/entity/EntityRobit.java",
+    "old": "if (!level.isClientSide) {",
+    "new": "if (!level.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/entity/EntityRobit.java",
+    "old": "if (!level().isClientSide) {",
+    "new": "if (!level().isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/entity/EntityRobit.java",
+    "old": "} else if (!level().isClientSide) {",
+    "new": "} else if (!level().isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/entity/EntityRobit.java",
+    "old": "return InteractionResult.sidedSuccess(level().isClientSide);",
+    "new": "return InteractionResult.sidedSuccess(level().isClientSide());"
+  },
+  {
+    "file": "main/java/mekanism/common/entity/EntityRobit.java",
+    "old": "nbtTags.putUUID(SerializationConstants.OWNER_UUID, getOwnerUUID());",
+    "new": "nbtTags.store(SerializationConstants.OWNER_UUID, net.minecraft.core.UUIDUtil.CODEC, getOwnerUUID());"
+  },
+  {
+    "file": "main/java/mekanism/common/entity/EntityRobit.java",
+    "old": "setFollowing(nbtTags.getBoolean(SerializationConstants.FOLLOW));",
+    "new": "setFollowing(nbtTags.getBoolean(SerializationConstants.FOLLOW).orElse(false));"
+  },
+  {
+    "file": "main/java/mekanism/common/entity/EntityRobit.java",
+    "old": "setDropPickup(nbtTags.getBoolean(SerializationConstants.PICKUP_DROPS));",
+    "new": "setDropPickup(nbtTags.getBoolean(SerializationConstants.PICKUP_DROPS).orElse(false));"
+  },
+  {
+    "file": "main/java/mekanism/common/entity/EntityRobit.java",
+    "old": "progress = nbtTags.getInt(SerializationConstants.PROGRESS);",
+    "new": "progress = nbtTags.getInt(SerializationConstants.PROGRESS).orElse(0);"
+  },
+  {
+    "file": "main/java/mekanism/common/entity/EntityRobit.java",
+    "old": "if (level().isClientSide) {",
+    "new": "if (level().isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/entity/EntityRobit.java",
+    "old": "Mekanism.logger.error(\"Unknown Robit Skin: {}; resetting skin to base.\", skinKey.location());",
+    "new": "Mekanism.logger.error(\"Unknown Robit Skin: {}; resetting skin to base.\", skinKey.identifier());"
+  },
+  {
+    "file": "main/java/mekanism/common/entity/EntityRobit.java",
+    "old": "Mekanism.logger.error(\"Robit Skin: {}, has no textures; resetting skin to base.\", skinKey.location());",
+    "new": "Mekanism.logger.error(\"Robit Skin: {}, has no textures; resetting skin to base.\", skinKey.identifier());"
+  },
+  {
+    "file": "fabric/java/mekanism/neoshim/neoforge/registries/RegistryBuilder.java",
+    "old": "this.defaultKey = key.location();",
+    "new": "this.defaultKey = key.identifier();"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemPortableQIODashboard.java",
+    "old": "if (!level.isClientSide && level.getGameTime() % (5 * SharedConstants.TICKS_PER_SECOND) == 0) {",
+    "new": "if (!level.isClientSide() && level.getGameTime() % (5 * SharedConstants.TICKS_PER_SECOND) == 0) {"
+  },
+  {
+    "file": "main/java/mekanism/common/inventory/container/item/PortableQIODashboardContainer.java",
+    "old": "if (craftingWindowHolder instanceof PortableQIODashboardInventory inventory && inventory.getLevel() != null && inventory.getLevel().isClientSide) {",
+    "new": "if (craftingWindowHolder instanceof PortableQIODashboardInventory inventory && inventory.getLevel() != null && inventory.getLevel().isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/network/to_client/PacketUpdateTile.java",
+    "old": "world.dimension().location());",
+    "new": "world.dimension().identifier());"
+  },
+  {
+    "file": "main/java/mekanism/common/base/TagCache.java",
+    "old": "if (!MekanismBlocks.BOUNDING_BLOCK.is(entry.getKey()) && WildcardMatcher.matches(name, entry.getKey().location().getNamespace())) {",
+    "new": "if (!MekanismBlocks.BOUNDING_BLOCK.is(entry.getKey()) && WildcardMatcher.matches(name, entry.getKey().identifier().getNamespace())) {"
+  },
+  {
+    "file": "main/java/mekanism/common/item/gear/ItemFlamethrower.java",
+    "old": "if (!level.isClientSide) {",
+    "new": "if (!level.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/item/gear/ItemMekaSuitArmor.java",
+    "old": "if (!entity.level().isClientSide) {",
+    "new": "if (!entity.level().isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/item/gear/ItemCanteen.java",
+    "old": "if (!world.isClientSide && entityLiving instanceof Player player) {",
+    "new": "if (!world.isClientSide() && entityLiving instanceof Player player) {"
+  },
+  {
+    "file": "main/java/mekanism/common/item/gear/ItemMekaTool.java",
+    "old": "if (!world.isClientSide && entity instanceof ServerPlayer player && !player.isCreative() &&",
+    "new": "if (!world.isClientSide() && entity instanceof ServerPlayer player && !player.isCreative() &&"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemDictionary.java",
+    "old": "if (!world.isClientSide) {",
+    "new": "if (!world.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemDictionary.java",
+    "old": "return InteractionResult.sidedSuccess(world.isClientSide);",
+    "new": "return InteractionResult.sidedSuccess(world.isClientSide());"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemDictionary.java",
+    "old": "if (!player.level().isClientSide) {",
+    "new": "if (!player.level().isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemDictionary.java",
+    "old": "return InteractionResult.sidedSuccess(player.level().isClientSide);",
+    "new": "return InteractionResult.sidedSuccess(player.level().isClientSide());"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemDictionary.java",
+    "old": "return InteractionResultHolder.sidedSuccess(stack, world.isClientSide);",
+    "new": "return InteractionResultHolder.sidedSuccess(stack, world.isClientSide());"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemConfigurationCard.java",
+    "old": "if (!world.isClientSide) {",
+    "new": "if (!world.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemConfigurationCard.java",
+    "old": "return InteractionResult.sidedSuccess(world.isClientSide);",
+    "new": "return InteractionResult.sidedSuccess(world.isClientSide());"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemConfigurationCard.java",
+    "old": "if (!level.isClientSide) {",
+    "new": "if (!level.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemConfigurationCard.java",
+    "old": "return InteractionResultHolder.sidedSuccess(configCard, level.isClientSide);",
+    "new": "return InteractionResultHolder.sidedSuccess(configCard, level.isClientSide());"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemConfigurationCard.java",
+    "old": "Identifier blockRegistryName = Identifier.tryParse(data.getString(SerializationConstants.DATA_TYPE));",
+    "new": "Identifier blockRegistryName = Identifier.tryParse(data.getString(SerializationConstants.DATA_TYPE).orElse(\"\"));"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemCraftingFormula.java",
+    "old": "if (!world.isClientSide) {",
+    "new": "if (!world.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemCraftingFormula.java",
+    "old": "return InteractionResultHolder.sidedSuccess(stack, world.isClientSide);",
+    "new": "return InteractionResultHolder.sidedSuccess(stack, world.isClientSide());"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemConfigurator.java",
+    "old": "if (!world.isClientSide && player != null) {",
+    "new": "if (!world.isClientSide() && player != null) {"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemGaugeDropper.java",
+    "old": "if (!world.isClientSide) {",
+    "new": "if (!world.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemGaugeDropper.java",
+    "old": "return InteractionResultHolder.sidedSuccess(stack, world.isClientSide);",
+    "new": "return InteractionResultHolder.sidedSuccess(stack, world.isClientSide());"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemAlloy.java",
+    "old": "if (!world.isClientSide) {",
+    "new": "if (!world.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemAlloy.java",
+    "old": "return InteractionResult.sidedSuccess(world.isClientSide);",
+    "new": "return InteractionResult.sidedSuccess(world.isClientSide());"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemTierInstaller.java",
+    "old": "Mekanism.logger.warn(\"Got no upgrade data for block {} at position: {} in {} but it said it would be able to provide some.\", block, pos, world.dimension().location());",
+    "new": "Mekanism.logger.warn(\"Got no upgrade data for block {} at position: {} in {} but it said it would be able to provide some.\", block, pos, world.dimension().identifier());"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemTierInstaller.java",
+    "old": "Mekanism.logger.warn(\"Error upgrading block at position: {} in {}.\", pos, world.dimension().location());",
+    "new": "Mekanism.logger.warn(\"Error upgrading block at position: {} in {}.\", pos, world.dimension().identifier());"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemTierInstaller.java",
+    "old": "Mekanism.logger.warn(\"Error upgrading block at position: {} in {}. Expected a mekanism block as the result.\", pos, world.dimension().location());",
+    "new": "Mekanism.logger.warn(\"Error upgrading block at position: {} in {}. Expected a mekanism block as the result.\", pos, world.dimension().identifier());"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemRobit.java",
+    "old": "if (!world.isClientSide) {",
+    "new": "if (!world.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemRobit.java",
+    "old": "return InteractionResult.sidedSuccess(world.isClientSide);",
+    "new": "return InteractionResult.sidedSuccess(world.isClientSide());"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemRobit.java",
+    "old": "if (!level.isClientSide && HolidayManager.hasRobitSkinsToday() && !stack.getOrDefault(MekanismDataComponents.DEFAULT_MANUALLY_SELECTED, false)) {",
+    "new": "if (!level.isClientSide() && HolidayManager.hasRobitSkinsToday() && !stack.getOrDefault(MekanismDataComponents.DEFAULT_MANUALLY_SELECTED, false)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemDosimeter.java",
+    "old": "if (!world.isClientSide) {",
+    "new": "if (!world.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemDosimeter.java",
+    "old": "return InteractionResultHolder.sidedSuccess(stack, world.isClientSide);",
+    "new": "return InteractionResultHolder.sidedSuccess(stack, world.isClientSide());"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemDosimeter.java",
+    "old": "if (!player.level().isClientSide) {",
+    "new": "if (!player.level().isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemDosimeter.java",
+    "old": "return InteractionResult.sidedSuccess(player.level().isClientSide);",
+    "new": "return InteractionResult.sidedSuccess(player.level().isClientSide());"
+  },
+  {
+    "file": "main/java/mekanism/common/item/block/machine/ItemBlockQIOComponent.java",
+    "old": "if (!level.isClientSide && level.getGameTime() % (5 * SharedConstants.TICKS_PER_SECOND) == 0) {",
+    "new": "if (!level.isClientSide() && level.getGameTime() % (5 * SharedConstants.TICKS_PER_SECOND) == 0) {"
+  },
+  {
+    "file": "main/java/mekanism/common/block/BlockMekanism.java",
+    "old": "if (!world.isClientSide) {",
+    "new": "if (!world.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/block/prefab/BlockBase.java",
+    "old": "if (!world.isClientSide) {",
+    "new": "if (!world.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/block/prefab/BlockTile.java",
+    "old": "} else if (world.isClientSide) {",
+    "new": "} else if (world.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/block/prefab/BlockTile.java",
+    "old": "if (!world.isClientSide) {",
+    "new": "if (!world.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/radiation/Meltdown.java",
+    "old": "tag.putUUID(SerializationConstants.INVENTORY_ID, multiblockID);",
+    "new": "tag.store(SerializationConstants.INVENTORY_ID, net.minecraft.core.UUIDUtil.CODEC, multiblockID);"
+  },
+  {
+    "file": "main/java/mekanism/common/block/interfaces/IHasTileEntity.java",
+    "old": "return blockEntityType == type.get() ? (BlockEntityTicker<T>) type.getTicker(level.isClientSide) : null;",
+    "new": "return blockEntityType == type.get() ? (BlockEntityTicker<T>) type.getTicker(level.isClientSide()) : null;"
+  },
+  {
+    "file": "main/java/mekanism/common/item/block/machine/ItemBlockFluidTank.java",
+    "old": "return InteractionResult.sidedSuccess(level.isClientSide);",
+    "new": "return InteractionResult.sidedSuccess(level.isClientSide());"
+  },
+  {
+    "file": "main/java/mekanism/common/item/block/machine/ItemBlockFluidTank.java",
+    "old": "return InteractionResultHolder.sidedSuccess(stack, world.isClientSide);",
+    "new": "return InteractionResultHolder.sidedSuccess(stack, world.isClientSide());"
+  },
+  {
+    "file": "main/java/mekanism/common/item/block/machine/ItemBlockFluidTank.java",
+    "old": "fluidState.getType(), pos, world.dimension().location(), fluid);",
+    "new": "fluidState.getType(), pos, world.dimension().identifier(), fluid);"
+  },
+  {
+    "file": "main/java/mekanism/common/item/block/machine/ItemBlockFluidTank.java",
+    "old": "if (!level.isClientSide) {",
+    "new": "if (!level.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/block/basic/BlockFluidTank.java",
+    "old": "} else if (world.isClientSide) {",
+    "new": "} else if (world.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/TileEntityFluidTank.java",
+    "old": "CompoundTag fluidData = tag.getCompound(SerializationConstants.FLUID);",
+    "new": "CompoundTag fluidData = tag.getCompoundOrEmpty(SerializationConstants.FLUID);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/TileEntityFluidTank.java",
+    "old": "String fluidId = fluidData.getString(SerializationConstants.ID);",
+    "new": "String fluidId = fluidData.getString(SerializationConstants.ID).orElse(\"\");"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/TileEntityFluidTank.java",
+    "old": "int amount = fluidData.getInt(SerializationConstants.AMOUNT);",
+    "new": "int amount = fluidData.getInt(SerializationConstants.AMOUNT).orElse(0);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/TileEntityFluidTank.java",
+    "old": "if (fluidData.getBoolean(SerializationConstants.VALVE)) {",
+    "new": "if (fluidData.getBoolean(SerializationConstants.VALVE).orElse(false)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/item/block/ItemBlockPersonalStorage.java",
+    "old": "if (!world.isClientSide) {",
+    "new": "if (!world.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/item/block/ItemBlockPersonalStorage.java",
+    "old": "if (!item.level().isClientSide) {",
+    "new": "if (!item.level().isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/block/BlockPersonalStorage.java",
+    "old": "if (!world.isClientSide && stack.getCount() == 1 && (!(placer instanceof Player player) || !player.getAbilities().instabuild)) {",
+    "new": "if (!world.isClientSide() && stack.getCount() == 1 && (!(placer instanceof Player player) || !player.getAbilities().instabuild)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/block/basic/BlockBin.java",
+    "old": "if (!world.isClientSide) {",
+    "new": "if (!world.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/block/basic/BlockBin.java",
+    "old": "return bin.toggleLock() ? InteractionResult.sidedSuccess(world.isClientSide) : InteractionResult.FAIL;",
+    "new": "return bin.toggleLock() ? InteractionResult.sidedSuccess(world.isClientSide()) : InteractionResult.FAIL;"
+  },
+  {
+    "file": "main/java/mekanism/common/block/basic/BlockBin.java",
+    "old": "} else if (!world.isClientSide) {",
+    "new": "} else if (!world.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/block/basic/BlockBin.java",
+    "old": "return InteractionResult.sidedSuccess(world.isClientSide);",
+    "new": "return InteractionResult.sidedSuccess(world.isClientSide());"
+  },
+  {
+    "file": "main/java/mekanism/common/block/BlockRadioactiveWasteBarrel.java",
+    "old": "return InteractionResult.sidedSuccess(world.isClientSide);",
+    "new": "return InteractionResult.sidedSuccess(world.isClientSide());"
+  },
+  {
+    "file": "main/java/mekanism/common/item/block/ItemBlockCardboardBox.java",
+    "old": "if (!world.isClientSide) {",
+    "new": "if (!world.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/block/BlockCardboardBox.java",
+    "old": "if (!world.isClientSide) {",
+    "new": "if (!world.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/block/BlockCardboardBox.java",
+    "old": "return InteractionResult.sidedSuccess(world.isClientSide);",
+    "new": "return InteractionResult.sidedSuccess(world.isClientSide());"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemGeigerCounter.java",
+    "old": "return InteractionResultHolder.sidedSuccess(stack, world.isClientSide);",
+    "new": "return InteractionResultHolder.sidedSuccess(stack, world.isClientSide());"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemUpgrade.java",
+    "old": "if (!world.isClientSide) {",
+    "new": "if (!world.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemUpgrade.java",
+    "old": "return InteractionResult.sidedSuccess(world.isClientSide);",
+    "new": "return InteractionResult.sidedSuccess(world.isClientSide());"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemSeismicReader.java",
+    "old": "if (world.isClientSide) {",
+    "new": "if (world.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemNutritionalPasteBucket.java",
+    "old": "if (!level.isClientSide) {",
+    "new": "if (!level.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/item/ItemNetworkReader.java",
+    "old": "if (!world.isClientSide && player != null) {",
+    "new": "if (!world.isClientSide() && player != null) {"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/radiation/RadiationSource.java",
+    "old": "return new RadiationSource(blockPos.get(), nbt.getDouble(SerializationConstants.RADIATION));",
+    "new": "return new RadiationSource(blockPos.get(), nbt.getDouble(SerializationConstants.RADIATION).orElse(0D));"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/radiation/MeltdownLevelData.java",
+    "old": "Meltdown meltdown = Meltdown.load(meltdownList.getCompound(i));",
+    "new": "Meltdown meltdown = Meltdown.load(meltdownList.getCompoundOrEmpty(i));"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/radiation/RadiationLevelData.java",
+    "old": "RadiationSource src = RadiationSource.deserializeNBT(nbt.getCompound(i));",
+    "new": "RadiationSource src = RadiationSource.deserializeNBT(nbt.getCompoundOrEmpty(i));"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/security/SecurityUtils.java",
+    "old": "return isOp(player) || canAccess(player.getUUID(), securityProvider, ownerProvider, player.level().isClientSide);",
+    "new": "return isOp(player) || canAccess(player.getUUID(), securityProvider, ownerProvider, player.level().isClientSide());"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/security/SecurityUtils.java",
+    "old": "return isOp(player) || canAccess(player.getUUID(), provider, securityProvider, ownerProvider, player.level().isClientSide);",
+    "new": "return isOp(player) || canAccess(player.getUUID(), provider, securityProvider, ownerProvider, player.level().isClientSide());"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/security/SecurityUtils.java",
+    "old": "return isOp(player) || canAccessObject(player.getUUID(), security, player.level().isClientSide);",
+    "new": "return isOp(player) || canAccessObject(player.getUUID(), security, player.level().isClientSide());"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/security/ItemSecurityUtils.java",
+    "old": "} else if (!level.isClientSide) {",
+    "new": "} else if (!level.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/security/ItemSecurityUtils.java",
+    "old": "return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);",
+    "new": "return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/security/ItemSecurityUtils.java",
+    "old": "if (!level.isClientSide) {",
+    "new": "if (!level.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/inventory/personalstorage/PersonalStorageData.java",
+    "old": "CompoundTag entry = entries.getCompound(i);",
+    "new": "CompoundTag entry = entries.getCompoundOrEmpty(i);"
+  },
+  {
+    "file": "main/java/mekanism/common/lib/inventory/personalstorage/PersonalStorageData.java",
+    "old": "nbtEntry.putUUID(SerializationConstants.PERSONAL_STORAGE_ID, entry.getKey());",
+    "new": "nbtEntry.store(SerializationConstants.PERSONAL_STORAGE_ID, net.minecraft.core.UUIDUtil.CODEC, entry.getKey());"
+  },
+  {
+    "file": "main/java/mekanism/common/block/BlockQIOComponent.java",
+    "old": "if (context.getLevel().isClientSide) {",
+    "new": "if (context.getLevel().isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/block/BlockBounding.java",
+    "old": "if (!world.isClientSide) {",
+    "new": "if (!world.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/TileEntityBoundingBlock.java",
+    "old": "level == null ? \"null\" : level.dimension().location());",
+    "new": "level == null ? \"null\" : level.dimension().identifier());"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/TileEntityBoundingBlock.java",
+    "old": "currentRedstoneLevel = nbt.getInt(SerializationConstants.REDSTONE);",
+    "new": "currentRedstoneLevel = nbt.getInt(SerializationConstants.REDSTONE).orElse(0);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/TileEntityBoundingBlock.java",
+    "old": "currentRedstoneLevel = tag.getInt(SerializationConstants.REDSTONE);",
+    "new": "currentRedstoneLevel = tag.getInt(SerializationConstants.REDSTONE).orElse(0);"
+  },
+  {
+    "file": "main/java/mekanism/common/block/basic/BlockStructuralGlass.java",
+    "old": "} else if (world.isClientSide) {",
+    "new": "} else if (world.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/TileEntityLogisticalSorter.java",
+    "old": "setRoundRobinTarget(SidedBlockPos.deserialize(nbt.getCompound(SerializationConstants.ROUND_ROBIN_TARGET)));",
+    "new": "setRoundRobinTarget(SidedBlockPos.deserialize(nbt.getCompoundOrEmpty(SerializationConstants.ROUND_ROBIN_TARGET)));"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/TileEntityLogisticalSorter.java",
+    "old": "autoEject = dataMap.getBoolean(SerializationConstants.EJECT);",
+    "new": "autoEject = dataMap.getBoolean(SerializationConstants.EJECT).orElse(false);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/TileEntityLogisticalSorter.java",
+    "old": "roundRobin = dataMap.getBoolean(SerializationConstants.ROUND_ROBIN);",
+    "new": "roundRobin = dataMap.getBoolean(SerializationConstants.ROUND_ROBIN).orElse(false);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/TileEntityLogisticalSorter.java",
+    "old": "singleItem = dataMap.getBoolean(SerializationConstants.SINGLE_ITEM);",
+    "new": "singleItem = dataMap.getBoolean(SerializationConstants.SINGLE_ITEM).orElse(false);"
+  },
+  {
+    "file": "main/java/mekanism/common/block/prefab/BlockBasicMultiblock.java",
+    "old": "} else if (world.isClientSide) {",
+    "new": "} else if (world.isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/prefab/TileEntityProgressMachine.java",
+    "old": "operatingTicks = nbt.getInt(SerializationConstants.PROGRESS);",
+    "new": "operatingTicks = nbt.getInt(SerializationConstants.PROGRESS).orElse(0);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityFuelwoodHeater.java",
+    "old": "burnTime = nbt.getInt(SerializationConstants.BURN_TIME);",
+    "new": "burnTime = nbt.getInt(SerializationConstants.BURN_TIME).orElse(0);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityFuelwoodHeater.java",
+    "old": "maxBurnTime = nbt.getInt(SerializationConstants.MAX_BURN_TIME);",
+    "new": "maxBurnTime = nbt.getInt(SerializationConstants.MAX_BURN_TIME).orElse(0);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityChemicalDissolutionChamber.java",
+    "old": "usedSoFar = nbt.getLong(SerializationConstants.USED_SO_FAR);",
+    "new": "usedSoFar = nbt.getLong(SerializationConstants.USED_SO_FAR).orElse(0L);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/prefab/TileEntityAdvancedElectricMachine.java",
+    "old": "usedSoFar = nbt.getLong(SerializationConstants.USED_SO_FAR);",
+    "new": "usedSoFar = nbt.getLong(SerializationConstants.USED_SO_FAR).orElse(0L);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityMetallurgicInfuser.java",
+    "old": "usedSoFar = nbt.getLong(SerializationConstants.USED_SO_FAR);",
+    "new": "usedSoFar = nbt.getLong(SerializationConstants.USED_SO_FAR).orElse(0L);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityFormulaicAssemblicator.java",
+    "old": "autoMode = nbt.getBoolean(SerializationConstants.AUTO);",
+    "new": "autoMode = nbt.getBoolean(SerializationConstants.AUTO).orElse(false);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityFormulaicAssemblicator.java",
+    "old": "operatingTicks = nbt.getInt(SerializationConstants.PROGRESS);",
+    "new": "operatingTicks = nbt.getInt(SerializationConstants.PROGRESS).orElse(0);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityFormulaicAssemblicator.java",
+    "old": "pulseOperations = nbt.getInt(SerializationConstants.PULSE);",
+    "new": "pulseOperations = nbt.getInt(SerializationConstants.PULSE).orElse(0);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityFormulaicAssemblicator.java",
+    "old": "stockControl = nbt.getBoolean(SerializationConstants.STOCK_CONTROL);",
+    "new": "stockControl = nbt.getBoolean(SerializationConstants.STOCK_CONTROL).orElse(false);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityAntiprotonicNucleosynthesizer.java",
+    "old": "usedSoFar = nbt.getLong(SerializationConstants.USED_SO_FAR);",
+    "new": "usedSoFar = nbt.getLong(SerializationConstants.USED_SO_FAR).orElse(0L);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityPaintingMachine.java",
+    "old": "usedSoFar = nbt.getLong(SerializationConstants.USED_SO_FAR);",
+    "new": "usedSoFar = nbt.getLong(SerializationConstants.USED_SO_FAR).orElse(0L);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityFluidicPlenisher.java",
+    "old": "operatingTicks = nbt.getInt(SerializationConstants.PROGRESS);",
+    "new": "operatingTicks = nbt.getInt(SerializationConstants.PROGRESS).orElse(0);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityFluidicPlenisher.java",
+    "old": "finishedCalc = nbt.getBoolean(SerializationConstants.FINISHED);",
+    "new": "finishedCalc = nbt.getBoolean(SerializationConstants.FINISHED).orElse(false);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntityElectricPump.java",
+    "old": "operatingTicks = nbt.getInt(SerializationConstants.PROGRESS);",
+    "new": "operatingTicks = nbt.getInt(SerializationConstants.PROGRESS).orElse(0);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntitySeismicVibrator.java",
+    "old": "throw new ComputerException(\"Y '%d' is out of range must be between %d and %d. (Inclusive)\", y, level.getMinBuildHeight(), level.getMaxBuildHeight() - 1);",
+    "new": "throw new ComputerException(\"Y '%d' is out of range must be between %d and %d. (Inclusive)\", y, level.getMinY(), level.getMaxY());"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/machine/TileEntitySeismicVibrator.java",
+    "old": "BlockPos minPos = getVerticalPos(chunkRelativeX, level.getMinBuildHeight(), chunkRelativeZ);",
+    "new": "BlockPos minPos = getVerticalPos(chunkRelativeX, level.getMinY(), chunkRelativeZ);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/TileEntityModificationStation.java",
+    "old": "operatingTicks = nbt.getInt(SerializationConstants.PROGRESS);",
+    "new": "operatingTicks = nbt.getInt(SerializationConstants.PROGRESS).orElse(0);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/qio/TileEntityQIOExporter.java",
+    "old": "setRoundRobinTarget(SidedBlockPos.deserialize(nbt.getCompound(SerializationConstants.ROUND_ROBIN_TARGET)));",
+    "new": "setRoundRobinTarget(SidedBlockPos.deserialize(nbt.getCompoundOrEmpty(SerializationConstants.ROUND_ROBIN_TARGET)));"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/qio/TileEntityQIOExporter.java",
+    "old": "roundRobin = dataMap.getBoolean(SerializationConstants.ROUND_ROBIN);",
+    "new": "roundRobin = dataMap.getBoolean(SerializationConstants.ROUND_ROBIN).orElse(false);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/qio/TileEntityQIOImporter.java",
+    "old": "worldPosition.relative(getOppositeDirection()), level.dimension().location(), stack, ret);",
+    "new": "worldPosition.relative(getOppositeDirection()), level.dimension().identifier(), stack, ret);"
+  },
+  {
+    "file": "main/java/mekanism/common/tile/qio/TileEntityQIORedstoneAdapter.java",
+    "old": "boolean emitting = tag.getBoolean(SerializationConstants.EMITTING);",
+    "new": "boolean emitting = tag.getBoolean(SerializationConstants.EMITTING).orElse(false);"
+  },
+  {
+    "file": "main/java/mekanism/common/Mekanism.java",
+    "old": "event.register(MekanismAPI.CHEMICAL_REGISTRY_NAME, MekanismAPI.EMPTY_CHEMICAL_KEY.location(), () -> MekanismAPI.EMPTY_CHEMICAL);",
+    "new": "event.register(MekanismAPI.CHEMICAL_REGISTRY_NAME, MekanismAPI.EMPTY_CHEMICAL_KEY.identifier(), () -> MekanismAPI.EMPTY_CHEMICAL);"
+  },
+  {
+    "file": "main/java/mekanism/common/CommonWorldTickHandler.java",
+    "old": "Identifier dimensionName = dimension.location();",
+    "new": "Identifier dimensionName = dimension.identifier();"
+  },
+  {
+    "file": "main/java/mekanism/common/CommonWorldTickHandler.java",
+    "old": "} else if (!event.getLevel().isClientSide && fallbackItemCollector != null && event.getEntity() instanceof ItemEntity entity && fallbackItemCollector.test(entity.getItem())) {",
+    "new": "} else if (!event.getLevel().isClientSide() && fallbackItemCollector != null && event.getEntity() instanceof ItemEntity entity && fallbackItemCollector.test(entity.getItem())) {"
+  },
+  {
+    "file": "main/java/mekanism/common/CommonWorldTickHandler.java",
+    "old": "chunkVersion = chunkVersions.getOrDefault(level.dimension().location(), Object2IntMaps.emptyMap())",
+    "new": "chunkVersion = chunkVersions.getOrDefault(level.dimension().identifier(), Object2IntMaps.emptyMap())"
+  },
+  {
+    "file": "main/java/mekanism/common/CommonWorldTickHandler.java",
+    "old": "int version = event.getData().getInt(SerializationConstants.WORLD_GEN_VERSION);",
+    "new": "int version = event.getData().getInt(SerializationConstants.WORLD_GEN_VERSION).orElse(0);"
+  },
+  {
+    "file": "main/java/mekanism/common/CommonWorldTickHandler.java",
+    "old": "chunkVersions.computeIfAbsent(dimension.location(), dim -> new Object2IntOpenHashMap<>())",
+    "new": "chunkVersions.computeIfAbsent(dimension.identifier(), dim -> new Object2IntOpenHashMap<>())"
+  },
+  {
+    "file": "main/java/mekanism/common/CommonWorldTickHandler.java",
+    "old": "Object2IntMap<ChunkPos> levelMap = chunkVersions.get(level.dimension().location());",
+    "new": "Object2IntMap<ChunkPos> levelMap = chunkVersions.get(level.dimension().identifier());"
+  },
+  {
+    "file": "main/java/mekanism/common/CommonWorldTickHandler.java",
+    "old": "chunkVersions.remove(level.dimension().location());",
+    "new": "chunkVersions.remove(level.dimension().identifier());"
+  },
+  {
+    "file": "main/java/mekanism/common/CommonWorldTickHandler.java",
+    "old": "Identifier dimensionName = world.dimension().location();",
+    "new": "Identifier dimensionName = world.dimension().identifier();"
+  },
+  {
+    "file": "fabric/java/mekanism/neoshim/neoforge/registries/NewRegistryEvent.java",
+    "old": "if (!BuiltInRegistries.REGISTRY.containsKey(registry.key().location())) {",
+    "new": "if (!BuiltInRegistries.REGISTRY.containsKey(registry.key().identifier())) {"
+  },
+  {
+    "file": "main/java/mekanism/common/inventory/container/slot/VirtualCraftingOutputSlot.java",
+    "old": "if (player.level().isClientSide || !(player instanceof ServerPlayer serverPlayer)) {",
+    "new": "if (player.level().isClientSide() || !(player instanceof ServerPlayer serverPlayer)) {"
+  },
+  {
+    "file": "main/java/mekanism/common/entity/EntityFlame.java",
+    "old": "if (!level().isClientSide && MekanismConfig.general.aestheticWorldDamage.get() && !hitFluid) {",
+    "new": "if (!level().isClientSide() && MekanismConfig.general.aestheticWorldDamage.get() && !hitFluid) {"
+  },
+  {
+    "file": "main/java/mekanism/common/entity/EntityFlame.java",
+    "old": "if (!level().isClientSide) {",
+    "new": "if (!level().isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/common/integration/lookingat/jade/JadeTooltipRenderer.java",
+    "old": "CompoundTag elementData = list.getCompound(i);",
+    "new": "CompoundTag elementData = list.getCompoundOrEmpty(i);"
+  },
+  {
+    "file": "main/java/mekanism/common/CommonPlayerTracker.java",
+    "old": "if (!player.level().isClientSide) {",
+    "new": "if (!player.level().isClientSide()) {"
+  },
+  {
+    "file": "main/java/mekanism/client/gui/machine/GuiDigitalMinerConfig.java",
+    "old": "maxHeightLength = Math.max(Integer.toString(level.getMinBuildHeight()).length(), Integer.toString(level.getMaxBuildHeight() - 1).length());",
+    "new": "maxHeightLength = Math.max(Integer.toString(level.getMinY()).length(), Integer.toString(level.getMaxBuildHeight() - 1).length());"
+  },
+  {
+    "file": "main/java/mekanism/client/gui/item/GuiSeismicReader.java",
+    "old": "this.minHeight = level.getMinBuildHeight();",
+    "new": "this.minHeight = level.getMinY();"
+  },
+  {
+    "file": "main/java/mekanism/client/render/tileentity/RenderDimensionalStabilizer.java",
+    "old": "int minY = level.getMinBuildHeight();",
+    "new": "int minY = level.getMinY();"
+  },
+  {
+    "file": "main/java/mekanism/client/render/tileentity/RenderDimensionalStabilizer.java",
+    "old": "level.getMinBuildHeight(),",
+    "new": "level.getMinY(),"
+  },
+  {
+    "file": "main/java/mekanism/client/ClientTickHandler.java",
+    "old": "if (event.getLevel().isClientSide && event.getEntity() instanceof Player player && MekanismConfig.client.enablePlayerSounds.get()) {",
+    "new": "if (event.getLevel().isClientSide() && event.getEntity() instanceof Player player && MekanismConfig.client.enablePlayerSounds.get()) {"
+  },
+  {
+    "file": "main/java/mekanism/client/recipe_viewer/recipe/BoilerRecipeViewerRecipe.java",
+    "old": "RecipeViewerUtils.synthetic(key.location(), \"boiler\", Mekanism.MODID),",
+    "new": "RecipeViewerUtils.synthetic(key.identifier(), \"boiler\", Mekanism.MODID),"
+  },
+  {
+    "file": "main/java/mekanism/client/recipe_viewer/alias/MekanismAliasMapping.java",
+    "old": "return () -> Util.makeDescriptionId(\"enchantment\", enchantmentKey.location());",
+    "new": "return () -> Util.makeDescriptionId(\"enchantment\", enchantmentKey.identifier());"
+  },
+  {
+    "file": "main/java/mekanism/client/recipe_viewer/emi/ChemicalEmiStack.java",
+    "old": "return key == null ? MekanismAPI.CHEMICAL_REGISTRY.getDefaultKey() : key.location();",
+    "new": "return key == null ? MekanismAPI.CHEMICAL_REGISTRY.getDefaultKey() : key.identifier();"
+  },
+  {
+    "file": "main/java/mekanism/client/recipe_viewer/RecipeViewerUtils.java",
+    "old": "liquification.put(synthetic(entry.getKey().location(), \"liquification\", Mekanism.MODID), recipe);",
+    "new": "liquification.put(synthetic(entry.getKey().identifier(), \"liquification\", Mekanism.MODID), recipe);"
+  },
+  {
+    "file": "fabric/java/mekanism/fabric/datamaps/DataMapLoader.java",
+    "old": "Identifier registry = type.registryKey().location();",
+    "new": "Identifier registry = type.registryKey().identifier();"
+  },
+  {
+    "file": "fabric/java/mekanism/fabric/datamaps/DataMapLoader.java",
+    "old": "net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(entry.getKey().location()).ifPresent(item -> {",
+    "new": "net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(entry.getKey().identifier()).ifPresent(item -> {"
+  },
+  {
+    "file": "fabric/java/mekanism/fabric/datamaps/DataMapLoader.java",
+    "old": "pair.putString(\"key\", value.getKey().location().toString());",
+    "new": "pair.putString(\"key\", value.getKey().identifier().toString());"
+  },
+  {
+    "file": "fabric/java/mekanism/fabric/client/SmokeWorldDriver.java",
+    "old": ".filter(e -> e.getKey().location().getNamespace().startsWith(\"mekanism\")).map(java.util.Map.Entry::getValue).toList();",
+    "new": ".filter(e -> e.getKey().identifier().getNamespace().startsWith(\"mekanism\")).map(java.util.Map.Entry::getValue).toList();"
+  },
+  {
+    "file": "fabric/java/mekanism/fabric/client/SmokeWorldDriver.java",
+    "old": "ServerLevel level = player.serverLevel();",
+    "new": "ServerLevel level = player.level();"
+  },
+  {
+    "file": "fabric/java/mekanism/fabric/client/ScreenshotDriver.java",
+    "old": "player.teleportTo(player.serverLevel(), x, y, z, yaw, pitch);",
+    "new": "player.teleportTo(player.level(), x, y, z, yaw, pitch);"
+  },
+  {
+    "file": "fabric/java/mekanism/fabric/client/ScreenshotDriver.java",
+    "old": "ServerLevel level = player.serverLevel();",
+    "new": "ServerLevel level = player.level();"
+  },
+  {
+    "file": "fabric/java/mekanism/fabric/client/ScreenshotDriver.java",
+    "old": "ServerLevel level = player(server).serverLevel();",
+    "new": "ServerLevel level = player(server).level();"
+  },
+  {
+    "file": "fabric/java/mekanism/fabric/client/ScreenshotDriver.java",
+    "old": "BuiltInRegistries.CREATIVE_MODE_TAB.entrySet().stream().filter(e -> e.getKey().location().equals(Mekanism.rl(\"mekanism\")))",
+    "new": "BuiltInRegistries.CREATIVE_MODE_TAB.entrySet().stream().filter(e -> e.getKey().identifier().equals(Mekanism.rl(\"mekanism\")))"
+  },
+  {
+    "file": "fabric/java/mekanism/fabric/compat/ConditionBridge.java",
+    "old": "register(entry.getKey().location(), entry.getValue());",
+    "new": "register(entry.getKey().identifier(), entry.getValue());"
+  },
+  {
+    "file": "fabric/java/mekanism/fabric/bridge/ModBusLifecycle.java",
+    "old": "if (!registry.key().location().getNamespace().equals(\"minecraft\") && !keys.contains(registry.key())) {",
+    "new": "if (!registry.key().identifier().getNamespace().equals(\"minecraft\") && !keys.contains(registry.key())) {"
+  },
+  {
+    "file": "fabric/java/mekanism/fabric/bridge/ModBusLifecycle.java",
+    "old": "Registry<?> registry = BuiltInRegistries.REGISTRY.get(key.location());",
+    "new": "Registry<?> registry = BuiltInRegistries.REGISTRY.get(key.identifier());"
+  },
+  {
+    "file": "fabric/java/mekanism/fabric/bridge/ModBusLifecycle.java",
+    "old": "entry.getValue().bind(entry.getKey().location());",
+    "new": "entry.getValue().bind(entry.getKey().identifier());"
+  },
+  {
+    "file": "fabric/java/mekanism/neoshim/neoforge/common/extensions/ILevelExtension.java",
+    "old": "return Component.literal(self().dimension().location().toString());",
+    "new": "return Component.literal(self().dimension().identifier().toString());"
+  },
+  {
+    "file": "fabric/java/mekanism/fabric/mixin/PlayerHooksMixin.java",
+    "old": "if (self.level().isClientSide) {",
+    "new": "if (self.level().isClientSide()) {"
+  },
+  {
+    "file": "fabric/java/mekanism/fabric/mixin/PlayerHooksMixin.java",
+    "old": "mekanism$attributeFlight = tag.getBoolean(GRANTED_FLIGHT_KEY);",
+    "new": "mekanism$attributeFlight = tag.getBoolean(GRANTED_FLIGHT_KEY).orElse(false);"
+  },
+  {
+    "file": "fabric/java/mekanism/fabric/mixin/MappedRegistryAliasMixin.java",
+    "old": "Identifier alias = RegistryAliases.resolve(key(), key.location());",
+    "new": "Identifier alias = RegistryAliases.resolve(key(), key.identifier());"
+  },
+  {
+    "file": "fabric/java/mekanism/fabric/mixin/client/MenuTypeMixin.java",
+    "old": "if (constructor instanceof IContainerFactory<T> factory && inventory.player.level().isClientSide) {",
+    "new": "if (constructor instanceof IContainerFactory<T> factory && inventory.player.level().isClientSide()) {"
+  },
+  {
+    "file": "fabric/java/mekanism/fabric/mixin/LivingEntityHooksMixin.java",
+    "old": "if (!self.level().isClientSide && !self.isInvulnerableTo(source) && !self.isDeadOrDying()) {",
+    "new": "if (!self.level().isClientSide() && !self.isInvulnerableTo(source) && !self.isDeadOrDying()) {"
+  },
+  {
+    "file": "fabric/java/mekanism/neoshim/neoforge/common/world/chunk/ForcedChunkStore.java",
+    "old": "LOGGER.warn(\"Dropping forced chunks of unknown ticket controller {} in {}\", entry.getKey(), level.dimension().location());",
+    "new": "LOGGER.warn(\"Dropping forced chunks of unknown ticket controller {} in {}\", entry.getKey(), level.dimension().identifier());"
+  }
+]
+api_changed = 0
+for fix in API_FIXES:
+    path = SRC / fix["file"]
+    lines = path.read_bytes().decode("utf-8").splitlines(keepends=True)
+    matching = [i for i, line in enumerate(lines) if line.strip() == fix["old"]]
+    if len(matching) != 1:
+        print(f"API fix skipped ({len(matching)} matches): {fix['file']} {fix['old']}")
+        continue
+    idx = matching[0]
+    lines[idx] = lines[idx].replace(fix["old"], fix["new"], 1)
+    path.write_bytes("".join(lines).encode("utf-8"))
+    api_changed += 1
+print(f"Third API migration: {api_changed} compiler-confirmed expressions changed")
