@@ -3703,3 +3703,136 @@ for path in sorted(SRC.rglob("*.java")):
     if migrated != data:
         path.write_text(migrated, encoding="utf-8")
 print("Batch 26: component predicate registry, ingredient extension and block atlas render calls migrated")
+
+
+# Batch 27: replace legacy immediate-mode GUI drawing with vanilla queued GUI
+# rendering. Preserve texture cropping, tiling, nine-slice dimensions and tint.
+gui_utils = SRC / "main/java/mekanism/client/gui/GuiUtils.java"
+data = gui_utils.read_text(encoding="utf-8")
+for old_import in ("BufferBuilder", "BufferUploader", "DefaultVertexFormat", "Tesselator"):
+    data = data.replace("import com.mojang.blaze3d.vertex." + old_import + ";\n", "")
+data = data.replace("import com.mojang.blaze3d.vertex.VertexFormat.Mode;\n", "")
+data = data.replace("import com.mojang.blaze3d.systems.RenderSystem;\n", "")
+data = data.replace("import net.minecraft.client.renderer.GameRenderer;\n", "")
+data = data.replace("import net.minecraft.client.renderer.LightTexture;\n", "")
+data = data.replace("import net.minecraft.util.profiling.ProfilerFiller;\n", "")
+data = data.replace("import net.minecraft.client.renderer.rendertype.RenderType;", "import com.mojang.blaze3d.pipeline.RenderPipeline;\nimport net.minecraft.client.renderer.RenderPipelines;")
+data = data.replace("RenderType renderType", "RenderPipeline renderType")
+data = data.replace("        RenderSystem.setShader(GameRenderer::getPositionTexShader);\n        RenderSystem.setShaderTexture(0, sprite.atlasLocation());\n", "")
+start = data.index("        if (blend) {\n            RenderSystem.enableBlend();")
+end = data.index("        for (int xTile", start)
+data = data[:start] + data[end:]
+start = data.index("                vertexBuffer.addVertex(matrix4f, x, y + textureHeight, zLevel)")
+end = data.index("\n            }", start)
+data = data[:start] + """                guiGraphics.blit(sprite.atlasLocation(), x, y + maskTop, shiftedX, y + textureHeight,
+                      uLocalMin, uLocalMax, vLocalMin, vLocalMax);""" + data[end:]
+data = data.replace("""        BufferUploader.drawWithShader(vertexBuffer.buildOrThrow());
+        if (blend) {
+            RenderSystem.disableBlend();
+        }
+""", "")
+data = data.replace("return drawStringNoFlush(graphics, graphics.pose().last().pose(), font, component, x, y, color, drawShadow);",
+                    "graphics.drawString(font, component, Math.round(x), Math.round(y), color, drawShadow);\n        return Math.round(x) + font.width(component);")
+start = data.index("        //Copy of GuiGraphics#drawString")
+end = data.index("\n    }", start)
+data = data[:start] + """        org.joml.Matrix3x2fStack pose = graphics.pose();
+        pose.pushMatrix();
+        try {
+            pose.set(matrix.m00(), matrix.m01(), matrix.m10(), matrix.m11(), matrix.m30(), matrix.m31());
+            return drawStringNoFlush(graphics, font, component, x, y, color, drawShadow);
+        } finally {
+            pose.popMatrix();
+        }""" + data[end:]
+start = data.index('        ProfilerFiller profiler = Minecraft.getInstance().getProfiler();')
+end = data.index("        int cornerWidth", start)
+data = data[:start] + data[end:]
+data = data.replace("blit(buffer, matrix4f,", "blit(guiGraphics, texture,")
+data = data.replace("blitRepeating(buffer, matrix4f,", "blitRepeating(guiGraphics, texture,")
+start = data.index('        profiler.pop();', data.index("        int cornerWidth"))
+end = data.index("\n    }", start)
+data = data[:start] + data[end:]
+data = data.replace("private static void blit(BufferBuilder bufferbuilder, Matrix4f matrix4f,", "private static void blit(GuiGraphics graphics, Identifier texture,")
+start = data.index("        bufferbuilder.addVertex(")
+end = data.index("\n    }", start)
+data = data[:start] + """        if (pWidth > 0 && pHeight > 0) {
+            graphics.blit(RenderPipelines.GUI_TEXTURED, texture, pX, pY, pUOffset, pVOffset, pWidth, pHeight, pTextureWidth, pTextureHeight);
+        }""" + data[end:]
+data = data.replace("private static void blitRepeating(BufferBuilder bufferbuilder, Matrix4f matrix4f,", "private static void blitRepeating(GuiGraphics graphics, Identifier texture,")
+data = data.replace("blit(bufferbuilder, matrix4f,", "blit(graphics, texture,")
+data = data.replace("        int i = pX;", "        if (pWidth <= 0 || pHeight <= 0 || pSourceWidth <= 0 || pSourceHeight <= 0) return;\n        int i = pX;")
+data = data.replace("PoseStack pose = guiGraphics.pose();", "org.joml.Matrix3x2fStack pose = guiGraphics.pose();")
+data = data.replace("pose.pushPose()", "pose.pushMatrix()").replace("pose.popPose()", "pose.popMatrix()")
+data = data.replace("pose.translate(xAxis, yAxis, 0)", "pose.translate(xAxis, yAxis)").replace("pose.scale(scale, scale, scale)", "pose.scale(scale, scale)")
+data = data.replace("pose.translate(0, 0, -25);", "guiGraphics.nextStratum();")
+gui_utils.write_text(data, encoding="utf-8")
+
+# Parse arguments at top-level commas to preserve nested expressions.
+def split_gui_args(source, start):
+    args = []
+    begin = start
+    depth = 0
+    quote = None
+    escape = False
+    for index in range(start, len(source)):
+        ch = source[index]
+        if quote:
+            if escape:
+                escape = False
+            elif ch == "\\":
+                escape = True
+            elif ch == quote:
+                quote = None
+            continue
+        if ch in "\"'":
+            quote = ch
+        elif ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            if depth == 0:
+                if ch != ")":
+                    return None
+                args.append(source[begin:index].strip())
+                return args, index
+            depth -= 1
+        elif ch == "," and depth == 0:
+            args.append(source[begin:index].strip())
+            begin = index + 1
+    return None
+
+changed = 0
+blits = 0
+matrix_files = 0
+for path in sorted(SRC.rglob("*.java")):
+    data = path.read_text(encoding="utf-8")
+    if "GuiGraphics" not in data:
+        continue
+    migrated = data
+    # Legacy 11-argument blit: texture,x,y,dstW,dstH,u,v,srcW,srcH,texW,texH.
+    # Modern API moves UV before destination size and requires a render pipeline.
+    for match in reversed(list(re.finditer(r"\b(?:guiGraphics|graphics)\.blit\(", migrated))):
+        result = split_gui_args(migrated, match.end())
+        if result is None:
+            continue
+        args, end = result
+        if len(args) == 11 and "RenderPipeline" not in args[0]:
+            new = ["net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED", args[0], args[1], args[2], args[5], args[6], args[3], args[4], *args[7:]]
+            migrated = migrated[:match.end()] + ", ".join(new) + migrated[end:]
+            blits += 1
+    migrated = migrated.replace("RenderType.guiOverlay()", "net.minecraft.client.renderer.RenderPipelines.GUI")
+    # Convert only files whose pose variable is exclusively a GUI pose.
+    # Keep real 3D PoseStacks and complex rotations for separate migration.
+    if path != gui_utils and re.search(r"PoseStack pose = (?:guiGraphics|graphics)\.pose\(\);", migrated):
+        if not re.search(r"PoseStack pose\s*[,)]|PoseStack pose = (?!guiGraphics\.pose|graphics\.pose|prepTextScale)", migrated) and not re.search(r"\bpose\.(?:mulPose|last|rotateAround|setIdentity)\(", migrated):
+            candidate = re.sub(r"PoseStack pose = ((?:guiGraphics|graphics)\.pose\(\));", r"org.joml.Matrix3x2fStack pose = \1;", migrated)
+            candidate = candidate.replace("pose.pushPose()", "pose.pushMatrix()").replace("pose.popPose()", "pose.popMatrix()")
+            candidate = re.sub(r"\bpose\.translate\(([^,\n]+), ([^,\n]+), 0\);", r"pose.translate((float) (\1), (float) (\2));", candidate)
+            candidate = re.sub(r"\bpose\.scale\(([^,\n]+), ([^,\n]+), [^,\n]+\);", r"pose.scale((float) (\1), (float) (\2));", candidate)
+            # Depth changes require explicit GUI layers; avoid guessing order or
+            # changing real depth transforms. Only migrate fully 2D callers.
+            if not re.search(r"\bpose\.translate\([^,\n]+,[^,\n]+,[^,\n]+\)", candidate):
+                migrated = candidate
+                matrix_files += 1
+    if migrated != data:
+        path.write_text(migrated, encoding="utf-8")
+        changed += 1
+print(f"Batch 27: queued GUI rendering, {blits} texture calls, {matrix_files} 2D matrix files, {changed} additional files")
