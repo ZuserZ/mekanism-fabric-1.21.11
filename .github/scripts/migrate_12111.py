@@ -3665,3 +3665,41 @@ migrate_file("main/java/mekanism/common/entity/EntityRobit.java", [
     ('addRegionTicket(ROBIT_CHUNK_UNLOAD, new ChunkPos(blockPosition()), 2, getId())', 'addTicketWithRadius(mekanism.neoshim.neoforge.common.world.chunk.TicketController.robitTicket(), new ChunkPos(blockPosition()), 2)'),
 ])
 print("Batch 25: registered ticket types and shared ownership-aware chunk loading")
+
+
+# Batch 26: the old item sub-predicate registry became the general
+# data component predicate registry. Preserve the original item-specific tests.
+for path in sorted(SRC.rglob("*.java")):
+    data = path.read_text(encoding="utf-8")
+    migrated = data.replace("net.minecraft.advancements.criterion.ItemSubPredicate", "net.minecraft.core.component.predicates.DataComponentPredicate")
+    migrated = re.sub(r"\bItemSubPredicate\b", "DataComponentPredicate", migrated)
+    migrated = migrated.replace("Registries.ITEM_SUB_PREDICATE_TYPE", "Registries.DATA_COMPONENT_PREDICATE_TYPE")
+    migrated = migrated.replace("new DataComponentPredicate.Type<>(", "new DataComponentPredicate.ConcreteType<>(")
+    migrated = migrated.replace("Codec.unit(INSTANCE)", "com.mojang.serialization.MapCodec.unit(INSTANCE).codec()") if path.name == "FullCanteenItemPredicate.java" else migrated
+    if path.name in {"FullCanteenItemPredicate.java", "MaxedModuleContainerItemPredicate.java"}:
+        migrated = migrated.replace("public boolean matches(@NotNull ItemStack stack) {", """public boolean matches(@NotNull net.minecraft.core.component.DataComponentGetter components) {
+        if (!(components instanceof ItemStack stack)) {
+            return false;
+        }""")
+    if migrated != data:
+        path.write_text(migrated, encoding="utf-8")
+
+# Use the public item-holder stream; do not expose removed private Ingredient.Value.
+migrate_file("fabric/java/mekanism/neoshim/neoforge/common/extensions/IIngredientExtension.java", [
+    ("""    default Ingredient.Value[] getValues() {
+        return self().values;
+    }
+""", ""),
+])
+migrate_file("fabric/java/mekanism/neoshim/neoforge/common/extensions/IItemExtension.java", [
+    ("stack.getItem() instanceof net.minecraft.world.item.ArmorItem", "stack.has(DataComponents.EQUIPPABLE) && stack.get(DataComponents.EQUIPPABLE).slot().isArmor()"),
+])
+
+# The old translucent cull sheet used the block texture atlas.
+# Use the modern culling render type with that same atlas, not the separate item atlas.
+for path in sorted(SRC.rglob("*.java")):
+    data = path.read_text(encoding="utf-8")
+    migrated = data.replace("Sheets.translucentCullBlockSheet()", "net.minecraft.client.renderer.rendertype.RenderTypes.itemEntityTranslucentCull(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS)")
+    if migrated != data:
+        path.write_text(migrated, encoding="utf-8")
+print("Batch 26: component predicate registry, ingredient extension and block atlas render calls migrated")
