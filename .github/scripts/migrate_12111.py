@@ -2099,3 +2099,34 @@ for fix in LEGACY_FIXES:
 print(f"Fourth API migration: {legacy_changed} compiler-confirmed lines changed")
 helper = SRC / "api/java/mekanism/api/LegacyNbtAccess.java"
 helper.write_text("package mekanism.api;\n\nimport net.minecraft.nbt.CompoundTag;\nimport net.minecraft.nbt.ListTag;\nimport net.minecraft.nbt.Tag;\n\n/** Compatibility for the legacy typed NBT reads. */\npublic final class LegacyNbtAccess {\n    private LegacyNbtAccess() {}\n    public static boolean contains(CompoundTag tag, String key, int type) {\n        Tag value = tag.get(key);\n        if (value == null) return false;\n        int id = value.getId();\n        return type == 99 ? id >= 1 && id <= 6 : id == type;\n    }\n    public static ListTag list(CompoundTag tag, String key, int type) {\n        ListTag list = tag.getListOrEmpty(key);\n        for (Tag element : list) {\n            if (element.getId() != type) return new ListTag();\n        }\n        return list;\n    }\n}\n", encoding="utf-8")
+
+# Fifth pass: migrate the pre-1.21.2 interaction result wrappers.
+# Preserve returned stacks on successful interactions and client/server swing behavior.
+interaction_changed = 0
+for path in sorted(SRC.rglob("*.java")):
+    data = path.read_bytes().decode("utf-8")
+    migrated = data
+    if "import net.minecraft.world.InteractionResultHolder;" in migrated:
+        if "import net.minecraft.world.InteractionResult;" in migrated:
+            migrated = migrated.replace("import net.minecraft.world.InteractionResultHolder;\n", "")
+        else:
+            migrated = migrated.replace("import net.minecraft.world.InteractionResultHolder;", "import net.minecraft.world.InteractionResult;")
+        migrated = re.sub(r"\bInteractionResultHolder<ItemStack>", "InteractionResult", migrated)
+        migrated = re.sub(r"\bInteractionResultHolder\.(success|consume)\((\w+)\)", lambda m: "InteractionResult." + m[1].upper() + ".heldItemTransformedTo(" + m[2] + ")", migrated)
+        migrated = re.sub(r"\bInteractionResultHolder\.(pass|fail)\((\w+)\)", lambda m: "InteractionResult." + m[1].upper(), migrated)
+        migrated = re.sub(r"\bInteractionResultHolder\.sidedSuccess\((\w+),\s*([^;\n]+)\)(?=;)", r"(\2 ? InteractionResult.SUCCESS : InteractionResult.CONSUME).heldItemTransformedTo(\1)", migrated)
+    migrated = re.sub(r"\bInteractionResult\.sidedSuccess\(([^;\n]+)\)(?=;)", r"(\1 ? InteractionResult.SUCCESS : InteractionResult.CONSUME)", migrated)
+    # Screen.hasShiftDown was moved to the Minecraft singleton.
+    migrated = migrated.replace("Screen.hasShiftDown()", "net.minecraft.client.Minecraft.getInstance().hasShiftDown()")
+    # Fix direct directional property declarations; vanilla uses EnumProperty<Direction>.
+    if "import net.minecraft.world.level.block.state.properties.DirectionProperty;" in migrated:
+        if "import net.minecraft.world.level.block.state.properties.EnumProperty;" in migrated:
+            migrated = migrated.replace("import net.minecraft.world.level.block.state.properties.DirectionProperty;\n", "")
+        else:
+            migrated = migrated.replace("import net.minecraft.world.level.block.state.properties.DirectionProperty;", "import net.minecraft.world.level.block.state.properties.EnumProperty;")
+        migrated = re.sub(r"\bDirectionProperty\b(?!\s*\.)", "EnumProperty<Direction>", migrated)
+        migrated = migrated.replace("DirectionProperty.create(", "EnumProperty.create(")
+    if migrated != data:
+        path.write_bytes(migrated.encode("utf-8"))
+        interaction_changed += 1
+print(f"Interaction migration: {interaction_changed} files changed")
