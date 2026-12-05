@@ -2952,3 +2952,92 @@ for path in sorted(SRC.rglob("*.java")):
         migrated = without_import
     if migrated != data:
         path.write_text(migrated, encoding="utf-8")
+
+
+# Batch 20: direct API migrations. Keep custom rendering pipelines and other
+# semantic migrations separate; these replacements preserve vanilla behavior.
+RENDER_METHODS = (
+    "armorCutoutNoCull", "entityCutout", "entityCutoutNoCull",
+    "entityCutoutNoCullZOffset", "entityTranslucent", "entityTranslucentEmissive",
+    "entitySmoothCutout", "entityDecal", "entityNoOutline", "entityShadow",
+    "itemEntityTranslucentCull", "beaconBeam", "eyes", "energySwirl",
+    "leash", "waterMask", "outline", "armorEntityGlint", "glintTranslucent",
+    "glint", "entityGlint", "crumbling", "text", "textBackground",
+    "textIntensity", "textPolygonOffset", "textIntensityPolygonOffset",
+    "textSeeThrough", "textBackgroundSeeThrough", "textIntensitySeeThrough",
+    "lightning", "dragonRays", "dragonRaysDepth", "endPortal", "endGateway",
+    "lines", "secondaryBlockOutline", "debugFilledBox",
+)
+render_pattern = r"\bRenderType(\.|::)(" + "|".join(RENDER_METHODS) + r")\b"
+changed = 0
+for path in sorted(SRC.rglob("*.java")):
+    data = path.read_text(encoding="utf-8")
+    migrated = data
+    if "import net.minecraft.client.renderer.rendertype.RenderType;" in migrated:
+        migrated = re.sub(render_pattern, r"RenderTypes\1\2", migrated)
+        if migrated != data and "import net.minecraft.client.renderer.rendertype.RenderTypes;" not in migrated:
+            migrated = migrated.replace(
+                "import net.minecraft.client.renderer.rendertype.RenderType;",
+                "import net.minecraft.client.renderer.rendertype.RenderType;\nimport net.minecraft.client.renderer.rendertype.RenderTypes;")
+    # NETHERITE is now the material itself, rather than a registry holder.
+    if "import net.minecraft.world.item.equipment.ArmorMaterials;" in migrated:
+        migrated = migrated.replace("ArmorMaterials.NETHERITE.value()", "ArmorMaterials.NETHERITE")
+    if migrated != data:
+        path.write_text(migrated, encoding="utf-8")
+        changed += 1
+print(f"Vanilla render factory and armor material migration: {changed} files changed")
+
+def migrate_file(relative, replacements):
+    path = SRC / relative
+    original = path.read_text(encoding="utf-8")
+    updated = original
+    for old, new in replacements:
+        if old not in updated:
+            print(f"Batch 20 skipped unmatched expression in {relative}: {old[:90]}")
+        else:
+            updated = updated.replace(old, new)
+    if updated != original:
+        path.write_text(updated, encoding="utf-8")
+        print(f"Batch 20 migrated: {relative}")
+
+# Item HUD: use the actual equipped component, including non-vanilla armor.
+migrate_file("main/java/mekanism/common/item/interfaces/IItemHUDProvider.java", [
+    ("import net.minecraft.world.item.ArmorItem;", "import net.minecraft.core.component.DataComponents;\nimport net.minecraft.world.item.equipment.Equippable;"),
+    ("if (stack.getItem() instanceof ArmorItem armor) {\n            addHUDStrings(list, player, stack, armor.getEquipmentSlot());", "Equippable armor = stack.get(DataComponents.EQUIPPABLE);\n        if (armor != null && armor.slot().isArmor()) {\n            addHUDStrings(list, player, stack, armor.slot());"),
+])
+
+# Ingredient now stores a holder set and exposes matching item holders as a stream.
+# Retain the diagnostics, but report the serialized ingredient instead of removed
+# Ingredient.Value / TagValue internals.
+migrate_file("api/java/mekanism/api/recipes/ingredients/ItemStackIngredient.java", [
+    ("import net.minecraft.world.item.crafting.Ingredient.TagValue;\n", ""),
+    ("import net.minecraft.world.item.crafting.Ingredient.Value;\n", ""),
+    ("return ingredient.ingredient().hasNoItems();", "return ingredient.ingredient().items().findAny().isEmpty();"),
+    ("""            if (unsized.isSimple()) {
+                if (unsized.isEmpty()) {
+                    MekanismAPI.logger.error("Empty ingredient: {}", unsized);
+                } else {
+                    for (Value ingredientValue : unsized.getValues()) {
+                        if (ingredientValue instanceof TagValue tagValue) {
+                            MekanismAPI.logger.error("Empty tag: {}", tagValue);
+                        } else {
+                            MekanismAPI.logger.warn("Unknown value: {}", ingredientValue);
+                        }
+                    }
+                }
+            } else {
+                MekanismAPI.logger.error("Empty ItemStackIngredient: {}", SerializerHelper.stringify(Ingredient.CODEC, unsized));
+            }""",
+     """            MekanismAPI.logger.error("Empty ItemStackIngredient: {}", SerializerHelper.stringify(Ingredient.CODEC, unsized));"""),
+])
+
+migrate_file("fabric/java/mekanism/neoshim/neoforge/common/crafting/SizedIngredient.java", [
+    ("import java.util.Arrays;\n", ""),
+    ("Ingredient.CODEC_NONEMPTY.fieldOf", "Ingredient.CODEC.fieldOf"),
+    ("Arrays.stream(ingredient.getItems()).map(s -> s.copyWithCount(count))", "ingredient.items().map(holder -> new ItemStack(holder, count))"),
+])
+
+migrate_file("api/java/mekanism/api/recipes/ingredients/creator/IItemStackIngredientCreator.java", [
+    ("return from(Ingredient.of(stack), amount);", "return from(Ingredient.of(stack.getItem()), amount);"),
+    ("Ingredient.of(Arrays.stream(items).map(ItemStack::new))", "Ingredient.of(Arrays.stream(items).map(Holder::value))"),
+])
