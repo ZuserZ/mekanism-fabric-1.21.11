@@ -25,8 +25,26 @@ pick() { # pick <regex on file path>
   printf '%s\n' "${ALL_JARS[@]}" | grep -E "$1" || true
 }
 
-# match on the file NAME only (the path of a Loom cache jar itself contains "fabric-loom")
-MC_JARS=$(printf '%s\n' "${ALL_JARS[@]}" | awk -F/ '{ n=$NF; if (n ~ /^minecraft/ && n !~ /(jei|mezz|fabric-api)/) print $0 }' | head -5)
+# Pick the Minecraft jar by CONTENT, not by name: the Mojang-named jar contains net/minecraft/world/item/ItemStack.class,
+# the intermediary one only class_NNNN. (Loom keeps both under ~/.gradle/caches/fabric-loom.)
+is_named_mc() { unzip -Z1 "$1" 2>/dev/null | grep -qx 'net/minecraft/world/item/ItemStack.class'; }
+MC_JARS=""
+while IFS= read -r j; do
+  [ -z "$j" ] && continue
+  case "$(basename "$j")" in *jei*|*mezz*|fabric-api*) continue ;; esac
+  if is_named_mc "$j"; then MC_JARS+="$j"$'\n'; fi
+done < <(printf '%s\n' "${ALL_JARS[@]}" | grep -iE 'loom|minecraft' | grep -viE 'fabric-api|remapped_mods')
+MC_JARS=$(printf '%s' "$MC_JARS" | grep -v '^$' | sort -u)
+printf '%s\n' "${ALL_JARS[@]}" | grep -iE 'loom|minecraft' > "$OUT/loom-jar-candidates.txt"
+# Fallback: nothing matched under loom/minecraft paths -> look at every jar (slower, but only runs when needed)
+if [ -z "$MC_JARS" ]; then
+  while IFS= read -r j; do
+    [ -z "$j" ] && continue
+    if is_named_mc "$j"; then MC_JARS+="$j"$'\n'; fi
+  done < <(printf '%s\n' "${ALL_JARS[@]}")
+  MC_JARS=$(printf '%s' "$MC_JARS" | grep -v '^$' | sort -u)
+  echo "(fallback scan used)" >> "$OUT/loom-jar-candidates.txt"
+fi
 FAPI_JARS=$(printf '%s\n' "${ALL_JARS[@]}" | awk -F/ '{ n=$NF; if (n ~ /^fabric-(renderer-api-v1|model-loading-api-v1|rendering-v1|block-view-api-v2)/) print $0 }')
 
 {
@@ -36,6 +54,7 @@ FAPI_JARS=$(printf '%s\n' "${ALL_JARS[@]}" | awk -F/ '{ n=$NF; if (n ~ /^fabric-
 } > "$OUT/MANIFEST.txt"
 
 CP=$(printf '%s\n%s\n' "$MC_JARS" "$FAPI_JARS" | grep -v '^$' | paste -sd: -)
+[ -z "$MC_JARS" ] && echo "!! NO Mojang-named Minecraft jar found - see loom-jar-candidates.txt" >> "$OUT/MANIFEST.txt"
 if [ -z "$CP" ]; then
   echo "no jars found, see MANIFEST" >> "$OUT/MANIFEST.txt"
   printf '%s\n' "${ALL_JARS[@]}" > "$OUT/ALL_JARS.txt"
